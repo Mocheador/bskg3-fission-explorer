@@ -1,0 +1,1177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="Interactive potential-energy surfaces and fission paths of 2516 nuclei (Z = 90-118, Th to Og), from constrained HFB calculations with the BSkG3 energy density functional. Includes least-action and minimum-energy fission paths, SF half-lives and fission-fragment yields. By Adrián Sánchez, ULB Brussels." />
+<meta name="author" content="Adrián Sánchez" />
+<title>BSkG3 fission explorer</title>
+
+<style>
+  :root { font-family: system-ui, -apple-system, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b1220; color: #e2e8f0; }
+  header { padding: 18px 24px 6px; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 700; letter-spacing: .3px; }
+  h1 .sym { color: #22d3ee; }
+  .sub { font-size: 12.5px; color: #94a3b8; }
+  .nucbanner { margin: 2px 0 6px; font-size: 14px; color: #cbd5e1; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .nucbanner select { background: #111a2e; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 3px 8px; font-size: 13.5px; }
+  .wrap { display: flex; gap: 14px; padding: 10px 24px 24px; align-items: flex-start; flex-wrap: wrap; }
+  .controls { display: flex; flex-direction: column; gap: 12px; width: 235px; min-width: 215px; }
+  .card { background: #111a2e; border: 1px solid #1e293b; border-radius: 10px; padding: 12px; font-size: 12.5px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #7dd3fc; }
+  .btns { display: flex; flex-direction: column; gap: 6px; }
+  button { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 7px; padding: 6px 10px; font-size: 12px; cursor: pointer; text-align: left; }
+  button:hover { background: #283548; }
+  button.active { background: #0891b2; border-color: #22d3ee; color: #04141d; font-weight: 600; }
+  .toggle { display: flex; align-items: center; gap: 8px; color: #94a3b8; cursor: pointer; }
+  .toggle input { accent-color: #22d3ee; }
+  .kv { display: flex; justify-content: space-between; margin: 3px 0; }
+  .kv span:first-child { color: #94a3b8; }
+  .panel p { margin: 6px 0; line-height: 1.45; color: #cbd5e1; }
+  .panel p.sub { color: #94a3b8; }
+  .plot { position: relative; flex: 1; min-width: 560px; }
+  canvas#main { width: 100%; height: auto; display: block; border-radius: 10px; background: #0d1526; border: 1px solid #1e293b; }
+  #tip { position: absolute; pointer-events: none; background: #0f172ae6; border: 1px solid #334155; border-radius: 6px; padding: 7px 9px; font-size: 12px; font-family: ui-monospace, monospace; display: none; z-index: 5; white-space: pre; }
+  #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #0d1526cc; border-radius: 10px; font-size: 14px; color: #7dd3fc; z-index: 10; }
+  footer { padding: 0 24px 18px; font-size: 11.5px; color: #64748b; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="sym">BSkG3</span> fission explorer</h1>
+  <div class="nucbanner">Element <select id="zelsel"></select> · Isotope <select id="nucsel"></select></div>
+  <div class="sub" id="subtitle">Axial potential-energy surface in (β₂₀, β₃₀) · HFB + BSkG3 EDF · thin-plate-spline RBF · region beyond scission (neck &lt; 5) blanked</div>
+</header>
+<div class="wrap">
+  <div class="controls">
+    <div class="card">
+      <h3>Surface</h3>
+      <div class="btns" id="surfs"></div>
+      <label class="toggle" style="margin-top:10px"><input type="checkbox" id="vfull" checked /> full map (to scission)</label>
+      <label class="toggle" style="margin-top:6px"><input type="checkbox" id="vinner" /> ground state + inner barrier</label>
+      <label class="toggle" style="margin-top:10px"><input type="checkbox" id="pts" /> show computed HFB points</label>
+      <label class="toggle" style="margin-top:6px"><input type="checkbox" id="mep" checked /> show fission path</label>
+    </div>
+    <div class="card">
+      <h3>Paths</h3>
+      <div class="btns">
+        <button id="pmep">MEP (minimum-energy path)</button>
+        <button id="plap">LAP (least-action path)</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>YIELDS AT 8 MEV</h3>
+      <div class="btns">
+        <button id="pyld">fragment yields Y(A), Y(Z)</button>
+      </div>
+      <label class="toggle" style="margin-top:10px"><input type="checkbox" id="ylin" checked /> linear Y scale</label>
+      <label class="toggle" style="margin-top:6px"><input type="checkbox" id="ylog" /> log Y scale</label>
+    </div>
+    <div class="card">
+      <h3>Summary</h3>
+      <div class="kv"><span>Z</span><span id="zval">102 (No)</span></div>
+      <div class="kv"><span>N</span><span id="nval">170</span></div>
+      <div class="kv"><span>A</span><span id="aval">272</span></div>
+      <div class="kv"><span>E₀ (min, β₂₀&lt;0.5)</span><span id="e0val"></span></div>
+      <div class="kv"><span id="e0pos"></span></div>
+      <div class="kv"><span>SF t½</span><span id="sfval">—</span></div>
+      <div class="kv"><span>prompt ν̄</span><span id="nuval">—</span></div>
+    </div>
+    <div class="card">
+      <h3>Info</h3>
+      <div class="btns">
+        <button id="techbtn">See technical details</button>
+        <button id="refbtn">References</button>
+      </div>
+    </div>
+    <div class="card panel" id="techpanel" style="display:none">
+      <h3>Technical details</h3>
+      <p>Data: constrained HFB solutions with the BSkG3 EDF. Energy interpolated as in the analysis pipeline: TPS RBF for the axial map, sextant-completed plane + linear-kernel RBF (smoothing 10⁻⁴) for the triaxial map; colors span the valley floor to +30 MeV above E₀; black contours with explicit MeV labels when zoomed; scission line at neck = 5, region beyond blanked. Hover for values.</p>
+      <p>Black dots: the fission path of the current surface (toggles in the Surface card): AMEP minimum-energy path on the axial (β₂₀, β₃₀) map, TALYS least-action path (LAP) on the triaxial (β₂₀, β₂₂) map.</p>
+      <p>Paths mode (click MEP or LAP): one-dimensional fission paths versus β₂₀, in two panels sharing the x axis. Upper: E − E_g (MeV); lower: the effective inertia M (ATD, in MeV⁻¹·ħ²). The two paths toggle independently and can be shown together; the legend gives each path's action S and SF half-life; hover for interpolated values. Clicking a surface button returns to the 2D maps.</p>
+      <p>Yields mode (click the yields button): fission-fragment distributions of the current nucleus at 8 MeV excitation energy, in two panels: the mass distribution Y(A) (sum of the fragment yields over Z, upper) and the charge distribution Y(Z) (sum over A, lower), both before (Y_pre) and after (Y_post) prompt-neutron emission. Yields are in % per fission (they sum to 200%, two fragments per fission); ν̄ is the average prompt neutron multiplicity, also shown in the summary. The ticks in the yields card switch both panels between a linear and a logarithmic Y scale (log spans the full dynamic range of the data, with decade gridlines). Yields are available from Th to Ds; for other nuclei an error message is shown. Clicking the button again, a path button or a surface button leaves yields mode.</p>
+      <p>The SF t½ in the summary uses the action S = Σ√(2·MI·E) along the path of the current surface and t½ = 2.86×10⁻²¹·(1+e^(2S)) s.</p>
+    </div>
+    <div class="card panel" id="refpanel" style="display:none">
+      <h3>References</h3>
+      <p>1. Grams, G., Ryssens, W., Scamps, G., Goriely, S., &amp; Chamel, N. (2023). Skyrme-Hartree-Fock-Bogoliubov mass models on a 3D mesh: III. From atomic nuclei to neutron stars. <i>The European Physical Journal A</i>, <i>59</i>(11), 270.</p>
+      <p>2. Sánchez-Fernández, A., Bara, S., Ryssens, W., &amp; Goriely, S. (2026). Accurate spontaneous fission half-lives from a microscopic large-scale nuclear structure model. <i>Physics Letters B</i>, 140287.</p>
+      <p>3. Sánchez-Fernández, A., Ryssens, W., &amp; Goriely, S. (2026). Large-scale fission properties with BSkG3 I: fission paths and spontaneous fission half-lives. <i>arXiv preprint arXiv:2611.34413</i>.</p>
+    </div>
+  </div>
+  <div class="plot">
+    <canvas id="main" width="900" height="660"></canvas>
+    <div id="tip"></div>
+    <div id="loading">building surface…</div>
+  </div>
+</div>
+<footer>BSkG3 fission explorer · Adrián Sánchez, ULB Brussels · Data: constrained HFB solutions with the BSkG3 EDF. Hover for values; technical details and references under Info.</footer>
+<script>
+// ---- loader: data files are loaded per nucleus, on demand ----
+// Each nucleus has small files next to this page:
+//   data/pes/{Sym}{A}.cuc, data/pes/{Sym}{A}.ccc   (PES tables)
+//   data/paths/{Sym}{A}.mep, data/paths/{Sym}{A}.lap  (fission paths)
+//   data/yields/{Sym}{A}.yld  (fission-fragment yields, Th-Ds only)
+// Each file is the raw table wrapped in a tiny JS call (PES/FIS below),
+// so it can be loaded with a plain <script> tag, which works both when
+// the page is hosted online and when it is opened directly from disk.
+const ZSYM = { 90:"Th",91:"Pa",92:"U",93:"Np",94:"Pu",95:"Am",96:"Cm",97:"Bk",98:"Cf",
+               99:"Es",100:"Fm",101:"Md",102:"No",103:"Lr",104:"Rf",105:"Db",106:"Sg",
+               107:"Bh",108:"Hs",109:"Mt",110:"Ds",111:"Rg",112:"Cn",113:"Nh",114:"Fl",
+               115:"Mc",116:"Lv",117:"Ts",118:"Og" };
+const NUCDATA = {}; // "Z-A" -> { cuc, ccc, mep, lap } filled as files load
+const CATALOG = {}; // "Z-A" -> which files exist (filled by data/catalog.js)
+function PES(k, f, s) { (NUCDATA[k] = NUCDATA[k] || {})[f] = s; }
+function FIS(k, f, a, s) { (NUCDATA[k] = NUCDATA[k] || {})[f] = { p: s, a: a }; }
+function PESCAT(k, hc, hcc) { const c = CATALOG[k] = CATALOG[k] || {}; c.cuc = hc; c.ccc = hcc; }
+function PATCAT(k, f) { const c = CATALOG[k] = CATALOG[k] || {}; c[f] = 1; }
+function YLD(k, s) { (NUCDATA[k] = NUCDATA[k] || {}).yld = s; }
+function YCAT(k) { const c = CATALOG[k] = CATALOG[k] || {}; c.yld = 1; }
+const NUBAR = {}; // "Z-A" -> average prompt neutron multiplicity (data/nu.js)
+function PNU(z, a, nu) { NUBAR[z + "-" + a] = nu; }
+let loadSeq = 0;
+function loadNucleus(z, a, cb) {
+  const k = z + "-" + a, cat = CATALOG[k];
+  if (!cat) return;
+  if (cat._ok) { ++loadSeq; return cb(); }
+  const mySeq = ++loadSeq;
+  const files = [];
+  if (cat.cuc) files.push("data/pes/" + ZSYM[z] + a + ".cuc");
+  if (cat.ccc) files.push("data/pes/" + ZSYM[z] + a + ".ccc");
+  if (cat.mep) files.push("data/paths/" + ZSYM[z] + a + ".mep");
+  if (cat.lap) files.push("data/paths/" + ZSYM[z] + a + ".lap");
+  if (cat.yld) files.push("data/yields/" + ZSYM[z] + a + ".yld");
+  let n = 0;
+  const done = () => { if (++n === files.length) { cat._ok = true; if (mySeq === loadSeq) cb(); } };
+  for (const u of files) {
+    const sc = document.createElement("script");
+    sc.src = u; sc.onload = done; sc.onerror = done;
+    document.head.appendChild(sc);
+  }
+  if (!files.length) { cat._ok = true; if (mySeq === loadSeq) cb(); }
+}
+</script>
+<script src="data/catalog.js"></script>
+<script src="data/catalog_yields.js"></script>
+<script src="data/nu.js"></script>
+<script>
+
+// ---- surfaces for one nucleus, derived from the raw tables ----
+// E0 = lowest tabulated energy with b20 < 0.5 (the zero of the plotted
+// Erel scale); the marker shows that point. Domains and views follow the
+// data ranges. The triaxial (b20,b22) surface is offered first (priority),
+// the axial (b20,b30) one second. Only beta22 > 0 is displayed.
+// ---- fission paths ----
+// Loaded per nucleus from data/paths/{Sym}{A}.mep (AMEP minimum-energy
+// path, axial b20,b30 points) and data/paths/{Sym}{A}.lap (TALYS
+// least-action path, triaxial b20,b22 points); each also carries the
+// action a = S = sum over points of sqrt(2*MI*E), with MI = MI_ATD and
+// E = E-Egs as tabulated (the inertia already includes the beta step).
+// The axial (b20,b30) map uses the MEP, the triaxial (b20,b22) map the LAP.
+// SF half-life: t1/2 = 2.86e-21 s * (1 + exp(2S)); computed in log
+// space so large actions do not overflow.
+const SUPD = { "-":"⁻","0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹" };
+function sfHalfLife(S) {
+  const x = 2 * S;
+  const lnt = Math.log(2.86e-21) + (x < 0 ? Math.log1p(Math.exp(x)) : x + Math.log1p(Math.exp(-x)));
+  let l10 = lnt / Math.LN10;
+  let e10 = Math.floor(l10);
+  let mant = Math.pow(10, l10 - e10);
+  if (mant >= 9.9995) { mant /= 10; e10 += 1; }
+  const es = String(e10).split("").map(c => SUPD[c]).join("");
+  return mant.toFixed(3) + "×10" + es + " s";
+}
+let PATH = null; // fission-path points of the current surface (rows [b20,b2x,E,M])
+let showPath = true; // Display toggle: draw the fission-path dots
+let PATHM = null, PATHL = null; // full MEP / LAP rows [b20,b2x,E-Egs,MI_ATD]
+let YLDROWS = null; // fragment yield rows [Z,A,Y_pre,Y_post] (% per fission)
+let yldMode = false; // yields mode: Y(A) / Y(Z) panels
+let yldLog = false; // yields mode Y scale: linear (false) or logarithmic (true)
+let yv = null; // layout of the last-drawn yields plot (hover tooltip)
+let surfMode = true; // "surface" tick: 2D maps (true) vs 1D path plots (false)
+let showMEP = false, showLAP = true; // 1D mode: which paths are plotted
+let pv = null; // layout of the last-drawn 1D plot (for the hover tooltip)
+
+let SURFACES = null, NUCZ = null, NUCA = null;
+
+function buildSurfaces(Zc, A) {
+  const d = NUCDATA[Zc + "-" + A];
+  const out = {};
+  if (!d) return out;
+  const mk = (key, raw, name, ylab, yfac, sub, yname) => {
+    const rows = raw.trim().split("\n").map(l => l.split(",").map(Number));
+    let E0 = null, mkx = 0, mky = 0;
+    let minx = Infinity, maxx = -Infinity, maxy = 0;
+    for (const r of rows) {
+      if (r[0] < 0.5 && (E0 === null || r[2] < E0)) { E0 = r[2]; mkx = r[0]; mky = r[1]; }
+      if (r[0] < minx) minx = r[0];
+      if (r[0] > maxx) maxx = r[0];
+      if (Math.abs(r[1]) > maxy) maxy = Math.abs(r[1]);
+    }
+    const y = maxy * yfac;
+    const sf = { key, raw, E0, name, ylab, yfac,
+      subtitle: ZSYM[Zc] + "-" + A + " " + sub,
+      marker: { x: mkx, y: mky * yfac },
+      e0pos: "at β₂₀ = " + mkx.toFixed(3) + ", " + yname + " = " + mky.toFixed(3) };
+    if (key === "cuc") {
+      sf.dom = { x0: -0.1, x1: maxx + 0.02, y0: -0.06, y1: y + 0.02 };
+      sf.views = { "Full map (to scission)": { x0: -0.1, x1: maxx + 0.02, y0: -0.06, y1: y + 0.02 },
+                   "Ground state + inner barrier": { x0: -0.05, x1: 1.5, y0: -0.03, y1: Math.min(0.7, y + 0.02) } };
+    } else {
+      // the sextant-completed plane extends to negative b20 through the
+      // +/-120-degree images, bounded by the completion cutoff Bcut = 1.1*sqrt2*max(b22);
+      // only the beta22 > 0 half is displayed
+      const Bcut = 1.1 * y;
+      sf.dom = { x0: Math.min(minx, -Bcut) - 0.04, x1: maxx + 0.10, y0: 0, y1: y + 0.02 };
+      sf.views = { "Full map": { x0: Math.min(minx, -Bcut) - 0.02, x1: maxx + 0.08, y0: 0, y1: y },
+                   "Ground state + inner barrier": { x0: mkx - 0.2, x1: mkx + 0.8, y0: Math.max(0, mky * yfac - 0.135), y1: mky * yfac + 0.105 } };
+    }
+    return sf;
+  };
+  if (d.ccc && d.ccc.trim())
+    out.ccc = mk("ccc", d.ccc, "(β₂₀, β₂₂) triaxial", "√2 β₂₂", Math.SQRT2,
+      "· triaxial potential-energy surface in (β₂₀, β₂₂) · HFB + BSkG3 EDF · sextant-completed plane, linear-kernel RBF (smoothing 10⁻⁴)", "β₂₂");
+  if (d.cuc && d.cuc.trim())
+    out.cuc = mk("cuc", d.cuc, "(β₂₀, β₃₀) axial", "β₃₀", 1,
+      "· axial potential-energy surface in (β₂₀, β₃₀) · HFB + BSkG3 EDF · thin-plate-spline RBF · region beyond scission (neck < 5) blanked", "β₃₀");
+  return out;
+}
+
+// parse the full MEP / LAP rows [b20,b2x,E-Egs,MI_ATD] of the current nucleus
+function parsePaths() {
+  const nd = NUCDATA[NUCZ + "-" + NUCA] || {};
+  const parseP = src => (src && src.p.trim())
+    ? src.p.trim().split(/\s+/).map(s => s.split(",").map(Number))
+    : null;
+  PATHM = parseP(nd.mep); PATHL = parseP(nd.lap);
+}
+
+// ---- active surface state ----
+let S = null;
+let pts = [], view = null, cmin = -6, showPts = false;
+const cmax = 30;
+let gridE = null, gridN = null, gridM = null;
+let contCache = null, scissionSegs = null, heatCache = null;
+let sx = 1, sy = 1, ox = 0, oy = 0; // identity: TPS fit in raw coordinates (no rescaling)
+let YH = 1, bandTop = 0; // vertical plot band: the triaxial map is drawn at 60% height
+
+function setSurface(key) {
+  S = SURFACES[key];
+  pts = S.raw.trim().split("\n").map(l => {
+    const [b20, b2x, E, nk] = l.split(",").map(Number);
+    // CCC: y is plotted as sqrt(2)*beta22 (isotropic sextant coordinates)
+    return { x: b20, y: b2x * (S.yfac || 1), Erel: E - S.E0, nk };
+  });
+  // no rescaling: the TPS system is built and evaluated in raw coordinates
+  ox = 0; oy = 0; sx = 1; sy = 1;
+  // the triaxial (b20,b22) map covers a much smaller y range: draw it in a
+  // band at 60% of the plot height (vertically centered) so it is not stretched
+  YH = (S.key === "ccc") ? Math.round(PH * 0.6) : PH;
+  bandTop = M.t + Math.round((PH - YH) / 2);
+  view = { ...Object.values(S.views)[0] };
+  heatCache = null;
+  document.getElementById("e0val").textContent = S.E0.toFixed(3) + " MeV";
+  document.getElementById("e0pos").textContent = S.e0pos;
+  // fission paths of the current nucleus: keep the full rows of both the
+  // MEP (axial b20,b30) and the LAP (triaxial b20,b22) for the 1D plots;
+  // the dots of the current surface follow MEP on the axial map and LAP
+  // on the triaxial map. The sqrt(2)*beta22 scaling of the triaxial map
+  // is applied at draw time so the raw rows stay untouched.
+  parsePaths();
+  PATH = (S.key === "cuc") ? PATHM : PATHL;
+  const nd = NUCDATA[NUCZ + "-" + NUCA] || {};
+  document.getElementById("sfval").textContent = (S.key === "cuc" ? nd.mep : nd.lap)
+    ? sfHalfLife((S.key === "cuc" ? nd.mep : nd.lap).a) : "—";
+  syncPathBtns();
+  applySubtitle();
+  // reset the view ticks to the full map of the new surface
+  document.getElementById("vfull").checked = true;
+  document.getElementById("vinner").checked = false;
+}
+
+// ---- interpolation engines, mirroring the python analysis pipeline ----
+// CUC (b20,b30): thin-plate-spline RBF in raw coordinates (no rescale);
+//   the median-nearest-neighbour hull mask keeps the fit inside the
+//   sampled region.
+// CCC (b20,b22): sextant completion + linear-kernel RBF, as below.
+
+// --- engine 1: thin-plate spline (CUC) ---
+function buildTPS() {
+  const n = pts.length, m = n + 3;
+  const u = pts.map(p => (p.x - ox) / sx), v = pts.map(p => (p.y - oy) / sy);
+  const A = new Float64Array(m * m);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      const dx = u[i]-u[j], dy = v[i]-v[j], r2 = dx*dx+dy*dy;
+      A[i*m+j] = r2 * 0.5 * Math.log(r2 + 1e-30);
+    }
+    A[i*m+n] = 1; A[i*m+n+1] = u[i]; A[i*m+n+2] = v[i];
+    A[n*m+i] = 1; A[(n+1)*m+i] = u[i]; A[(n+2)*m+i] = v[i];
+  }
+  for (let i = 0; i < n; i++) A[i*m+i] = 1e-9;
+  const solve = rhs => {
+    const M = new Float64Array(m * (m + 1));
+    for (let i = 0; i < m; i++) {
+      for (let j = 0; j < m; j++) M[i*(m+1)+j] = A[i*m+j];
+      M[i*(m+1)+m] = rhs[i];
+    }
+    for (let k = 0; k < m; k++) {
+      let piv = k, mx = Math.abs(M[k*(m+1)+k]);
+      for (let i = k+1; i < m; i++) { const t = Math.abs(M[i*(m+1)+k]); if (t > mx) { mx = t; piv = i; } }
+      if (piv !== k) { const tmp = M.slice(k*(m+1), k*(m+1)+m+1); M.copyWithin(k*(m+1), piv*(m+1), piv*(m+1)+m+1); M.set(tmp, piv*(m+1)); }
+      const d = M[k*(m+1)+k];
+      if (Math.abs(d) < 1e-14) continue;
+      for (let i = k+1; i < m; i++) {
+        const f = M[i*(m+1)+k] / d;
+        if (f === 0) continue;
+        for (let j = k; j <= m; j++) M[i*(m+1)+j] -= f * M[k*(m+1)+j];
+      }
+    }
+    const w = new Float64Array(m);
+    for (let i = m-1; i >= 0; i--) {
+      let s = M[i*(m+1)+m];
+      for (let j = i+1; j < m; j++) s -= M[i*(m+1)+j] * w[j];
+      const d = M[i*(m+1)+i];
+      w[i] = Math.abs(d) < 1e-14 ? 0 : s / d;
+    }
+    return w;
+  };
+  const rhsE = new Float64Array(m), rhsN = new Float64Array(m);
+  for (let i = 0; i < n; i++) { rhsE[i] = pts[i].Erel; rhsN[i] = pts[i].nk; }
+  return { kind: "tps", wE: solve(rhsE), wN: solve(rhsN), n, u, v };
+}
+
+function tpsEval(w, x, y) {
+  const { n, u, v } = ENG;
+  const uu = (x - ox) / sx, vv = (y - oy) / sy;
+  let s = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = u[i]-uu, dy = v[i]-vv, r2 = dx*dx+dy*dy;
+    s += w[i] * r2 * 0.5 * Math.log(r2 + 1e-30);
+  }
+  return s + w[n] + w[n+1] * uu + w[n+2] * vv;
+}
+
+
+// --- engine 2: sextant completion + linear-kernel RBF (CCC) ---
+// Exactly as pyneb_interface.py calls it for b20b22:
+//   compopt={'complete':'bg'}  -> CompletePlane_sextants (Bmax<0 auto cutoff)
+//   intopt={'itype':'RBF','smoothing':1e-4}
+//     -> scipy RBFInterpolator(kernel='linear', smoothing=1e-4, default
+//        degree=0), in RAW (beta20, beta22) coordinates, no rescaling.
+// scipy's 'linear' kernel is phi(r) = -r; the degree-0 tail is a constant.
+// Points are ingested as (beta20, sqrt(2)*beta22) for plotting (isotropic
+// sextant coordinates); the RBF system uses raw beta22 = y/sqrt(2).
+function completeSextants() {
+  let ymax = -Infinity;
+  for (const p of pts) if (p.y > ymax) ymax = p.y;
+  const Bcut = 1.1 * ymax; // = 1.1*sqrt(2)*max(beta22)
+  const X = [], Y = [], VE = [], VN = [];
+  for (const p of pts) {
+    X.push(p.x); Y.push(p.y); VE.push(p.Erel); VN.push(p.nk);
+    const B = Math.sqrt(p.x*p.x + p.y*p.y);
+    if (B < 0.001) continue;
+    const G = Math.atan2(p.y, p.x);
+    let Gs;
+    if (Math.abs(G) < 0.001 || Math.abs(G - Math.PI/3) < 0.01) {
+      Gs = [G + 2*Math.PI/3, G - 2*Math.PI/3];
+    } else {
+      Gs = [2*Math.PI/3 - G, 2*Math.PI/3 + G, -2*Math.PI/3 - G, -2*Math.PI/3 - G, -G];
+    }
+    for (let k = 0; k < Gs.length; k++) {
+      if (B > Bcut && k !== 4) continue;
+      X.push(B * Math.cos(Gs[k])); Y.push(B * Math.sin(Gs[k])); 
+      VE.push(p.Erel); VN.push(p.nk);
+    }
+  }
+  return { X, Y, VE, VN };
+}
+
+function buildCCC() {
+  const C = completeSextants();
+  const n = C.X.length, m = n + 1, lam = 1e-4;
+  // raw (beta20, beta22) coordinates for the RBF (no rescaling)
+  const RX = C.X, RY = C.Y.map(v => v / Math.SQRT2);
+  // system [[K + lam*I, 1], [1^T, 0]] [w, c] = [y, 0], K_ij = phi(|p_i-p_j|), phi(r) = -r
+  const luFactor = () => {
+    const A = new Float64Array(m * m);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const dx = RX[i]-RX[j], dy = RY[i]-RY[j];
+        A[i*m+j] = -Math.sqrt(dx*dx + dy*dy) + (i === j ? lam : 0);
+      }
+      A[i*m+n] = 1; A[n*m+i] = 1;
+    }
+    const piv = new Int32Array(m);
+    for (let k = 0; k < m; k++) {
+      let p = k, mx = Math.abs(A[k*m+k]);
+      for (let i = k+1; i < m; i++) { const t = Math.abs(A[i*m+k]); if (t > mx) { mx = t; p = i; } }
+      piv[k] = p;
+      if (p !== k) for (let j = 0; j < m; j++) { const t = A[k*m+j]; A[k*m+j] = A[p*m+j]; A[p*m+j] = t; }
+      const d = A[k*m+k];
+      if (Math.abs(d) < 1e-300) continue;
+      for (let i = k+1; i < m; i++) {
+        const f = A[i*m+k] / d;
+        A[i*m+k] = f;
+        if (f === 0) continue;
+        for (let j = k+1; j < m; j++) A[i*m+j] -= f * A[k*m+j];
+      }
+    }
+    return { A, piv };
+  };
+  const { A, piv } = luFactor();
+  const luSolve = rhs => {
+    const b = new Float64Array(m);
+    for (let i = 0; i < m; i++) b[i] = rhs[i];
+    for (let i = 0; i < m; i++) {
+      const p = piv[i];
+      if (p !== i) { const t = b[i]; b[i] = b[p]; b[p] = t; }
+      let s = b[i];
+      for (let j = 0; j < i; j++) s -= A[i*m+j] * b[j];
+      b[i] = s;
+    }
+    for (let i = m-1; i >= 0; i--) {
+      let s = b[i];
+      for (let j = i+1; j < m; j++) s -= A[i*m+j] * b[j];
+      b[i] = s / A[i*m+i];
+    }
+    return b;
+  };
+  const rhsE = new Float64Array(m), rhsN = new Float64Array(m);
+  for (let i = 0; i < n; i++) { rhsE[i] = C.VE[i]; rhsN[i] = C.VN[i]; }
+  const sE = luSolve(rhsE), sN = luSolve(rhsN);
+  return { kind: "rbf", RX, RY, n,
+           wE: sE.slice(0, n), cE: sE[n], wN: sN.slice(0, n), cN: sN[n] };
+}
+
+function rbfEval(w, c, x, y) {
+  // query point in raw (beta20, beta22) coordinates
+  const qx = x, qy = y / Math.SQRT2;
+  let s = c;
+  for (let i = 0; i < ENG.n; i++) {
+    const dx = ENG.RX[i]-qx, dy = ENG.RY[i]-qy;
+    s -= w[i] * Math.sqrt(dx*dx + dy*dy);
+  }
+  return s;
+}
+
+let ENG = null;
+function buildEngine() { ENG = (S.key === "ccc") ? buildCCC() : buildTPS(); }
+function evalE(x, y) { return ENG.kind === "tps" ? tpsEval(ENG.wE, x, y) : rbfEval(ENG.wE, ENG.cE, x, y); }
+function evalN(x, y) { return ENG.kind === "tps" ? tpsEval(ENG.wN, x, y) : rbfEval(ENG.wN, ENG.cN, x, y); }
+
+// ---- grid over the surface domain ----
+const NX = 232, NY = 184;
+function computeGrid() {
+  buildEngine();
+  const D = S.dom;
+  gridE = new Float32Array(NX*NY); gridN = new Float32Array(NX*NY); gridM = new Uint8Array(NX*NY);
+  const xs = [], ys = [];
+  for (let i = 0; i < NX; i++) xs.push(D.x0 + (i+0.5)/NX * (D.x1-D.x0));
+  for (let j = 0; j < NY; j++) ys.push(D.y0 + (j+0.5)/NY * (D.y1-D.y0));
+  if (ENG.kind === "tps") {
+    // hull mask threshold from median nearest-neighbour distance (raw coordinates)
+    const nnd = pts.map((p, i) => {
+      let dmin = Infinity;
+      for (let j = 0; j < pts.length; j++) {
+        if (i === j) continue;
+        const dx = (p.x-pts[j].x)/sx, dy = (p.y-pts[j].y)/sy;
+        const d = dx*dx+dy*dy;
+        if (d < dmin) dmin = d;
+      }
+      return Math.sqrt(dmin);
+    }).sort((a,b)=>a-b);
+    const medNN = nnd[Math.floor(nnd.length/2)];
+    const thr = Math.max(2.2 * medNN, 0.02);
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const k = j*NX+i, x = xs[i], y = ys[j];
+      let dmin = Infinity;
+      for (const p of pts) {
+        const dx = (p.x-x)/sx, dy = (p.y-y)/sy, d = dx*dx+dy*dy;
+        if (d < dmin) dmin = d;
+      }
+      if (Math.sqrt(dmin) > thr) { gridM[k] = 0; continue; }
+      const nk = evalN(x, y);
+      gridN[k] = nk;
+      if (nk < 5) { gridM[k] = 0; continue; }
+      gridE[k] = evalE(x, y);
+      gridM[k] = 1;
+    }
+  } else {
+    // CCC: like the matplotlib figures, the whole box is filled (the completed
+    // plane makes the RBF well-behaved everywhere); only scission is masked
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const k = j*NX+i, x = xs[i], y = ys[j];
+      const nk = evalN(x, y);
+      gridN[k] = nk;
+      if (nk < 5) { gridM[k] = 0; continue; }
+      gridE[k] = evalE(x, y);
+      gridM[k] = 1;
+    }
+  }
+}
+function sample(x, y) {
+  const D = S.dom;
+  if (x < D.x0 || x > D.x1 || y < D.y0 || y > D.y1) return null;
+  const fx = (x - D.x0) / (D.x1 - D.x0) * NX - 0.5;
+  const fy = (y - D.y0) / (D.y1 - D.y0) * NY - 0.5;
+  const i = Math.max(0, Math.min(NX-2, Math.floor(fx))), j = Math.max(0, Math.min(NY-2, Math.floor(fy)));
+  const tx = Math.max(0, Math.min(1, fx - i)), ty = Math.max(0, Math.min(1, fy - j));
+  const k00=j*NX+i, k10=k00+1, k01=k00+NX, k11=k01+1;
+  if (!(gridM[k00] && gridM[k10] && gridM[k01] && gridM[k11])) return null;
+  return {
+    Erel: gridE[k00]*(1-tx)*(1-ty) + gridE[k10]*tx*(1-ty) + gridE[k01]*(1-tx)*ty + gridE[k11]*tx*ty,
+    nk: gridN[k00]*(1-tx)*(1-ty) + gridN[k10]*tx*(1-ty) + gridN[k01]*(1-tx)*ty + gridN[k11]*tx*ty
+  };
+}
+
+// ---- colormap (colorcet rainbow bgyr style) ----
+const STOPS = [
+  [12,20,140],[16,90,220],[20,170,225],[10,200,170],[90,215,110],
+  [190,230,80],[255,220,60],[250,150,40],[240,60,35],[185,15,25]
+];
+function col(t) {
+  t = Math.max(0, Math.min(1, t));
+  const f = t * (STOPS.length - 1), i0 = Math.min(STOPS.length - 2, Math.floor(f)), r = f - i0;
+  return STOPS[i0].map((v, k) => Math.round(v + (STOPS[i0+1][k] - v) * r));
+}
+
+// ---- rendering ----
+const cv = document.getElementById("main");
+const ctx = cv.getContext("2d");
+const tip = document.getElementById("tip");
+const W = cv.width, H = cv.height;
+const M = { l: 64, r: 24, t: 16, b: 46 };
+const PW = W - M.l - M.r, PH = H - M.t - M.b;
+const X = v => M.l + (v - view.x0) / (view.x1 - view.x0) * PW;
+const Y = v => bandTop + (1 - (v - view.y0) / (view.y1 - view.y0)) * YH;
+
+function niceTicks(a, b, n) {
+  const span = b - a, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  let step = mag; for (const mm of [1,2,2.5,5,10]) if (step0 <= mm * mag) { step = mm * mag; break; }
+  const t = []; for (let v = Math.ceil(a/step)*step; v <= b + 1e-9; v += step) t.push(+v.toFixed(6));
+  return t;
+}
+
+function renderHeat() {
+  const oc = document.createElement("canvas");
+  oc.width = PW; oc.height = YH;
+  const octx = oc.getContext("2d");
+  const img = octx.createImageData(PW, YH);
+  for (let py = 0; py < YH; py++) {
+    const gy = view.y0 + (1 - (py + 0.5) / YH) * (view.y1 - view.y0);
+    for (let px = 0; px < PW; px++) {
+      const gx = view.x0 + (px + 0.5) / PW * (view.x1 - view.x0);
+      const s = sample(gx, gy);
+      const k = (py * PW + px) * 4;
+      if (!s) { img.data[k+3] = 0; continue; }
+      const c = col((s.Erel - cmin) / (cmax - cmin));
+      img.data[k] = c[0]; img.data[k+1] = c[1]; img.data[k+2] = c[2]; img.data[k+3] = 255;
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  return oc;
+}
+
+function contourSegs(field, level) {
+  const segs = [], D = S.dom;
+  const xs = i => D.x0 + (i + 0.5) / NX * (D.x1 - D.x0);
+  const ys = j => D.y0 + (j + 0.5) / NY * (D.y1 - D.y0);
+  for (let j = 0; j < NY-1; j++) for (let i = 0; i < NX-1; i++) {
+    const k00=j*NX+i, k10=k00+1, k01=k00+NX, k11=k01+1;
+    if (!gridM[k00] || !gridM[k10] || !gridM[k01] || !gridM[k11]) continue;
+    const x0=xs(i), x1=xs(i+1), y0=ys(j), y1=ys(j+1);
+    const corners = [[x0,y0,field[k00]],[x1,y0,field[k10]],[x1,y1,field[k11]],[x0,y1,field[k01]]];
+    const pts2 = [];
+    for (let e = 0; e < 4; e++) {
+      const a = corners[e], b = corners[(e+1)%4];
+      if ((a[2] - level) * (b[2] - level) < 0) {
+        const t = (level - a[2]) / (b[2] - a[2]);
+        pts2.push([a[0] + t*(b[0]-a[0]), a[1] + t*(b[1]-a[1])]);
+      }
+    }
+    if (pts2.length >= 2) segs.push([pts2[0], pts2[1]]);
+  }
+  return segs;
+}
+
+function buildContours() {
+  contCache = [];
+  const step = (cmax - cmin) > 40 ? 1 : 0.5;
+  for (let v = cmin; v <= cmax + 1e-9; v += step/2) {
+    const dashed = (Math.abs(v/step - Math.round(v/step)) > 1e-6);
+    contCache.push({ v: Math.round(v*100)/100, dashed, segs: contourSegs(gridE, v) });
+  }
+  scissionSegs = contourSegs(gridN, 5);
+}
+
+// ---- 1D fission-path plots (Paths mode) ----
+// Two panels sharing the β₂₀ axis: upper E − E_gs (MeV), lower the
+// effective inertia M (ATD, MeV⁻¹·ħ²). MEP and LAP are overlaid as
+// independently toggled curves; the legend shows each path's action S
+// and the SF half-life it implies.
+function drawPaths() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#0d1526"; ctx.fillRect(0, 0, W, H);
+  const nd = NUCDATA[NUCZ + "-" + NUCA] || {};
+  let shown = [];
+  if (showLAP && PATHL) shown.push({ key: "LAP", col: "#38bdf8", pts: PATHL, act: nd.lap ? nd.lap.a : null });
+  if (showMEP && PATHM) shown.push({ key: "MEP", col: "#fbbf24", pts: PATHM, act: nd.mep ? nd.mep.a : null });
+  if (!shown.length) {
+    ctx.fillStyle = "#94a3b8"; ctx.font = "14px system-ui"; ctx.textAlign = "center";
+    ctx.fillText((!PATHM && !PATHL)
+      ? "no fission paths for " + ZSYM[NUCZ] + "-" + NUCA
+      : "click MEP or LAP in the Paths panel to display a fission path", W/2, H/2);
+    pv = null;
+    return;
+  }
+  let x0 = Infinity, x1 = -Infinity, emin = Infinity, emax = -Infinity, mmax = 0;
+  for (const p of shown) for (const q of p.pts) {
+    if (q[0] < x0) x0 = q[0];
+    if (q[0] > x1) x1 = q[0];
+    if (q[2] < emin) emin = q[2];
+    if (q[2] > emax) emax = q[2];
+    if (q[3] > mmax) mmax = q[3];
+  }
+  const xm = (x1 - x0) * 0.04 || 0.05;
+  x0 -= xm; x1 += xm;
+  if (emin > 0) emin = 0;
+  const e1 = Math.max(emax * 1.07, emax + 1), m1 = Math.max(mmax * 1.09, mmax + 1);
+  const xL = M.l, xR = M.l + PW;
+  const t1 = M.t, b1 = M.t + Math.round(PH * 0.53);
+  const t2 = b1 + 42, b2 = M.t + PH;
+  const PX = v => xL + (v - x0) / (x1 - x0) * PW;
+  const EY = v => b1 - (v - emin) / (e1 - emin) * (b1 - t1);
+  const MY = v => b2 - (v - 0) / (m1 - 0) * (b2 - t2);
+  pv = { x0, x1, xL, PW, t1, b1, t2, b2, shown };
+  const xt = niceTicks(x0, x1, 8), et = niceTicks(emin, e1, 5), mt = niceTicks(0, m1, 5);
+  // panels
+  ctx.fillStyle = "#0f1a2f"; ctx.fillRect(xL, t1, PW, b1-t1); ctx.fillRect(xL, t2, PW, b2-t2);
+  // grid lines
+  ctx.strokeStyle = "#1b2942"; ctx.lineWidth = 1; ctx.beginPath();
+  for (const t of xt) { const xx = PX(t); if (xx <= xL || xx >= xR) continue; ctx.moveTo(xx, t1); ctx.lineTo(xx, b1); ctx.moveTo(xx, t2); ctx.lineTo(xx, b2); }
+  for (const t of et) { const yy = EY(t); if (yy <= t1 || yy >= b1) continue; ctx.moveTo(xL, yy); ctx.lineTo(xR, yy); }
+  for (const t of mt) { const yy = MY(t); if (yy <= t2 || yy >= b2) continue; ctx.moveTo(xL, yy); ctx.lineTo(xR, yy); }
+  ctx.stroke();
+  // curves with point markers
+  for (const p of shown) {
+    ctx.strokeStyle = p.col; ctx.lineWidth = 2;
+    ctx.beginPath();
+    p.pts.forEach((q, i) => { i ? ctx.lineTo(PX(q[0]), EY(q[2])) : ctx.moveTo(PX(q[0]), EY(q[2])); });
+    ctx.stroke();
+    ctx.beginPath();
+    p.pts.forEach((q, i) => { i ? ctx.lineTo(PX(q[0]), MY(q[3])) : ctx.moveTo(PX(q[0]), MY(q[3])); });
+    ctx.stroke();
+    ctx.fillStyle = p.col;
+    for (const q of p.pts) { ctx.beginPath(); ctx.arc(PX(q[0]), EY(q[2]), 2, 0, Math.PI*2); ctx.fill(); }
+    for (const q of p.pts) { ctx.beginPath(); ctx.arc(PX(q[0]), MY(q[3]), 2, 0, Math.PI*2); ctx.fill(); }
+  }
+  // axes and ticks
+  ctx.strokeStyle = "#475569"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(xL, b1); ctx.lineTo(xR, b1); ctx.moveTo(xL, t1); ctx.lineTo(xL, b1);
+  ctx.moveTo(xL, b2); ctx.lineTo(xR, b2); ctx.moveTo(xL, t2); ctx.lineTo(xL, b2);
+  for (const t of xt) { const xx = PX(t); if (xx < xL || xx > xR) continue; ctx.moveTo(xx, b1); ctx.lineTo(xx, b1+4); ctx.moveTo(xx, b2); ctx.lineTo(xx, b2+4); }
+  ctx.stroke();
+  ctx.fillStyle = "#94a3b8"; ctx.font = "11px system-ui"; ctx.textAlign = "center";
+  for (const t of xt) { const xx = PX(t); if (xx < xL || xx > xR) continue; ctx.fillText(t, xx, b2+16); }
+  ctx.textAlign = "right";
+  for (const t of et) { const yy = EY(t); if (yy < t1 || yy > b1) continue; ctx.fillText(t, xL-8, yy+4); }
+  for (const t of mt) { const yy = MY(t); if (yy < t2 || yy > b2) continue; ctx.fillText(t, xL-8, yy+4); }
+  // axis labels
+  ctx.fillStyle = "#e2e8f0"; ctx.font = "12px system-ui"; ctx.textAlign = "left";
+  ctx.fillText("E − E_g (MeV)", xL+10, t1+16);
+  ctx.fillText("M (MeV⁻¹·ħ²)", xL+10, t2+16);
+  ctx.fillStyle = "#e2e8f0"; ctx.font = "13px system-ui"; ctx.textAlign = "center";
+  ctx.fillText("β₂₀", xL+PW/2, H-10);
+  // legend: action and SF half-life per path
+  ctx.font = "11px ui-monospace, monospace"; ctx.textAlign = "left";
+  let ly = t1 + 16;
+  for (const p of shown) {
+    ctx.fillStyle = p.col; ctx.fillRect(xR-235, ly-9, 9, 9);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillText(p.key + "  S = " + (p.act != null ? p.act.toFixed(2) : "—") +
+                 "  t½(SF) = " + (p.act != null ? sfHalfLife(p.act) : "—"), xR-220, ly);
+    ly += 16;
+  }
+}
+
+// tooltip for the 1D plots: β₂₀ plus interpolated E and M of each shown path
+function tipPaths(ev) {
+  if (!pv) { tip.style.display = "none"; return; }
+  const r = cv.getBoundingClientRect();
+  const cssX = ev.clientX - r.left, cssY = ev.clientY - r.top;
+  const px = cssX * (W / r.width);
+  if (px < pv.xL || px > pv.xL + pv.PW) { tip.style.display = "none"; return; }
+  const b20 = pv.x0 + (px - pv.xL) / pv.PW * (pv.x1 - pv.x0);
+  let txt = "β₂₀ = " + b20.toFixed(3);
+  for (const p of pv.shown) {
+    const q = p.pts;
+    if (b20 < q[0][0] || b20 > q[q.length-1][0]) { txt += "\n" + p.key + ": outside range"; continue; }
+    let i = 0;
+    while (i < q.length-2 && q[i+1][0] < b20) i++;
+    let E, Mm;
+    if (q[i+1][0] === q[i][0]) { E = q[i][2]; Mm = q[i][3]; }
+    else {
+      const t = (b20 - q[i][0]) / (q[i+1][0] - q[i][0]);
+      E = q[i][2] + t * (q[i+1][2] - q[i][2]);
+      Mm = q[i][3] + t * (q[i+1][3] - q[i][3]);
+    }
+    txt += "\n" + p.key + ": E = " + E.toFixed(2) + " MeV · M = " + Mm.toFixed(2);
+  }
+  tip.textContent = txt;
+  tip.style.display = "block";
+  tip.style.left = Math.min(cssX + 14, r.width - 160) + "px";
+  tip.style.top = Math.min(cssY + 12, r.height - 90) + "px";
+}
+
+// ---- fission-fragment yields (Yields mode) ----
+// Two panels: upper the mass distribution Y(A) (fragment yields summed
+// over Z), lower the charge distribution Y(Z) (summed over A). Each
+// shows the yield before (Y_pre) and after (Y_post) prompt-neutron
+// emission. Yields are in % per fission (they sum to 200%: two
+// fragments). Negligible tails below 1e-4 % of Y_pre are cropped from
+// the x ranges; the sums still use every row. The Y scale of both panels
+// is linear or logarithmic (decades from the smallest positive yield)
+// via the ticks in the yields card. ν̄ (average prompt neutron
+// multiplicity) is annotated in the upper panel.
+function drawYields() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#0d1526"; ctx.fillRect(0, 0, W, H);
+  if (!YLDROWS) {
+    ctx.fillStyle = "#94a3b8"; ctx.font = "14px system-ui"; ctx.textAlign = "center";
+    ctx.fillText("fission yields file not available for " + ZSYM[NUCZ] + "-" + NUCA, W/2, H/2);
+    yv = null;
+    return;
+  }
+  const amap = new Map(), zmap = new Map();
+  for (const r of YLDROWS) {
+    let e = amap.get(r[1]); if (!e) amap.set(r[1], e = [0, 0]);
+    e[0] += r[2]; e[1] += r[3];
+    let g = zmap.get(r[0]); if (!g) zmap.set(r[0], g = [0, 0]);
+    g[0] += r[2]; g[1] += r[3];
+  }
+  const AK = [...amap.keys()].sort((a, b) => a - b);
+  const ZK = [...zmap.keys()].sort((a, b) => a - b);
+  let ax0 = Infinity, ax1 = -Infinity, zx0 = Infinity, zx1 = -Infinity, ymaxA = 0, ymaxZ = 0;
+  for (const k of AK) {
+    const e = amap.get(k);
+    if (Math.max(e[0], e[1]) > ymaxA) ymaxA = Math.max(e[0], e[1]);
+    if (e[0] >= 1e-4) { if (k < ax0) ax0 = k; if (k > ax1) ax1 = k; }
+  }
+  for (const k of ZK) {
+    const g = zmap.get(k);
+    if (Math.max(g[0], g[1]) > ymaxZ) ymaxZ = Math.max(g[0], g[1]);
+    if (g[0] >= 1e-4) { if (k < zx0) zx0 = k; if (k > zx1) zx1 = k; }
+  }
+  const xmA = Math.max((ax1 - ax0) * 0.03, 1), xmZ = Math.max((zx1 - zx0) * 0.03, 1);
+  ax0 -= xmA; ax1 += xmA; zx0 -= xmZ; zx1 += xmZ;
+  const yA1 = Math.max(ymaxA * 1.09, ymaxA + 0.05);
+  const yZ1 = Math.max(ymaxZ * 1.09, ymaxZ + 0.05);
+  // log10 y domains per panel (used when the log scale tick is selected):
+  // floor = decade of the smallest positive yield, top = max*1.09
+  const logDom = map => {
+    let mn = Infinity, mx = 0;
+    for (const e of map.values()) {
+      if (e[0] > mx) mx = e[0];
+      if (e[1] > mx) mx = e[1];
+      if (e[0] > 0 && e[0] < mn) mn = e[0];
+      if (e[1] > 0 && e[1] < mn) mn = e[1];
+    }
+    if (!(mx > 0)) return [0, 1];
+    if (!(mn > 0)) mn = 1e-12;
+    return [Math.floor(Math.log10(mn)), Math.log10(mx * 1.09)];
+  };
+  const [aL0, aL1] = logDom(amap), [zL0, zL1] = logDom(zmap);
+  const xL = M.l, xR = M.l + PW;
+  const t1 = M.t, b1 = M.t + Math.round(PH * 0.53);
+  const t2 = b1 + 42, b2 = M.t + PH;
+  yv = { xL, PW, t1, b1, t2, b2, ax0, ax1, zx0, zx1, AK, ZK, amap, zmap };
+  const AXP = v => xL + (v - ax0) / (ax1 - ax0) * PW;
+  const ZXP = v => xL + (v - zx0) / (zx1 - zx0) * PW;
+  const lg = (v, l0, l1, ttop, bb) => {
+    const lo = Math.pow(10, l0);
+    v = (v <= 0) ? lo : Math.max(v, lo);
+    return bb - (Math.log10(v) - l0) / (l1 - l0) * (bb - ttop);
+  };
+  const AY = v => yldLog ? lg(v, aL0, aL1, t1, b1) : b1 - v / yA1 * (b1 - t1);
+  const ZY = v => yldLog ? lg(v, zL0, zL1, t2, b2) : b2 - v / yZ1 * (b2 - t2);
+  const at = niceTicks(ax0, ax1, 8), zt = niceTicks(zx0, zx1, 8);
+  // log scale: decade ticks (every second decade when the range is wide)
+  const logTicks = (l0, l1) => {
+    const t = [], stp = (l1 - l0 > 9) ? 2 : 1;
+    for (let e = Math.ceil(l0); e <= Math.floor(l1); e += stp) t.push(Math.pow(10, e));
+    return t;
+  };
+  const ayt = yldLog ? logTicks(aL0, aL1) : niceTicks(0, yA1, 5);
+  const zyt = yldLog ? logTicks(zL0, zL1) : niceTicks(0, yZ1, 5);
+  const yLab = t => yldLog
+    ? "10" + String(Math.round(Math.log10(t))).split("").map(c => SUPD[c] || c).join("")
+    : t;
+  // panels
+  ctx.fillStyle = "#0f1a2f"; ctx.fillRect(xL, t1, PW, b1-t1); ctx.fillRect(xL, t2, PW, b2-t2);
+  // grid lines
+  ctx.strokeStyle = "#1b2942"; ctx.lineWidth = 1; ctx.beginPath();
+  for (const t of at) { const xx = AXP(t); if (xx <= xL || xx >= xR) continue; ctx.moveTo(xx, t1); ctx.lineTo(xx, b1); }
+  for (const t of zt) { const xx = ZXP(t); if (xx <= xL || xx >= xR) continue; ctx.moveTo(xx, t2); ctx.lineTo(xx, b2); }
+  for (const t of ayt) { const yy = AY(t); if (yy <= t1 || yy >= b1) continue; ctx.moveTo(xL, yy); ctx.lineTo(xR, yy); }
+  for (const t of zyt) { const yy = ZY(t); if (yy <= t2 || yy >= b2) continue; ctx.moveTo(xL, yy); ctx.lineTo(xR, yy); }
+  ctx.stroke();
+  // curves, clipped to their panel
+  const pre = "#a78bfa", post = "#34d399";
+  for (const [pmap, keys, XP, YF, tt, bb] of [[amap, AK, AXP, AY, t1, b1], [zmap, ZK, ZXP, ZY, t2, b2]]) {
+    ctx.save(); ctx.beginPath(); ctx.rect(xL, tt, PW, bb-tt); ctx.clip();
+    for (let c = 0; c < 2; c++) {
+      ctx.strokeStyle = c ? post : pre; ctx.lineWidth = 2;
+      ctx.beginPath();
+      keys.forEach((k, i) => { const v = pmap.get(k)[c]; i ? ctx.lineTo(XP(k), YF(v)) : ctx.moveTo(XP(k), YF(v)); });
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // axes and ticks
+  ctx.strokeStyle = "#475569"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(xL, b1); ctx.lineTo(xR, b1); ctx.moveTo(xL, t1); ctx.lineTo(xL, b1);
+  ctx.moveTo(xL, b2); ctx.lineTo(xR, b2); ctx.moveTo(xL, t2); ctx.lineTo(xL, b2);
+  for (const t of at) { const xx = AXP(t); if (xx < xL || xx > xR) continue; ctx.moveTo(xx, b1); ctx.lineTo(xx, b1+4); }
+  for (const t of zt) { const xx = ZXP(t); if (xx < xL || xx > xR) continue; ctx.moveTo(xx, b2); ctx.lineTo(xx, b2+4); }
+  ctx.stroke();
+  ctx.fillStyle = "#94a3b8"; ctx.font = "11px system-ui"; ctx.textAlign = "center";
+  for (const t of at) { const xx = AXP(t); if (xx < xL || xx > xR) continue; ctx.fillText(t, xx, b1+14); }
+  for (const t of zt) { const xx = ZXP(t); if (xx < xL || xx > xR) continue; ctx.fillText(t, xx, b2+16); }
+  ctx.textAlign = "right";
+  for (const t of ayt) { const yy = AY(t); if (yy < t1 || yy > b1) continue; ctx.fillText(yLab(t), xL-8, yy+4); }
+  for (const t of zyt) { const yy = ZY(t); if (yy < t2 || yy > b2) continue; ctx.fillText(yLab(t), xL-8, yy+4); }
+  // axis labels
+  ctx.fillStyle = "#e2e8f0"; ctx.font = "12px system-ui"; ctx.textAlign = "left";
+  ctx.fillText("Y(A) (%)" + (yldLog ? " · log scale" : ""), xL+10, t1+16);
+  ctx.fillText("Y(Z) (%)" + (yldLog ? " · log scale" : ""), xL+10, t2+16);
+  ctx.fillStyle = "#e2e8f0"; ctx.font = "13px system-ui"; ctx.textAlign = "center";
+  ctx.fillText("A", xL+PW/2, b1+30);
+  ctx.fillText("Z", xL+PW/2, H-10);
+  // ν̄ and pre/post legend, top-right of the upper panel (kept clear of the
+  // right edge so nothing is clipped; swatches sit to the left of their text)
+  const nu = NUBAR[NUCZ + "-" + NUCA];
+  ctx.textAlign = "left";
+  const lx = xR - 150;
+  let ly = t1 + 18;
+  if (nu != null) {
+    ctx.font = "12px ui-monospace, monospace";
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillText("ν̄ = " + nu.toFixed(2), lx, ly);
+    ly += 22;
+  }
+  ctx.font = "11px system-ui";
+  ctx.fillStyle = pre; ctx.fillRect(lx, ly-9, 9, 9);
+  ctx.fillStyle = "#e2e8f0"; ctx.fillText("pre", lx+13, ly);
+  ctx.fillStyle = post; ctx.fillRect(lx+58, ly-9, 9, 9);
+  ctx.fillStyle = "#e2e8f0"; ctx.fillText("post", lx+71, ly);
+}
+
+// tooltip for the yields plots: nearest A (upper panel) or Z (lower
+// panel) with the pre/post yields of that bin
+function tipYields(ev) {
+  if (!yv) { tip.style.display = "none"; return; }
+  const r = cv.getBoundingClientRect();
+  const cssX = ev.clientX - r.left, cssY = ev.clientY - r.top;
+  const px = cssX * (W / r.width), py = cssY * (H / r.height);
+  if (px < yv.xL || px > yv.xL + yv.PW || py < yv.t1 || py > yv.b2 || (py > yv.b1 && py < yv.t2)) {
+    tip.style.display = "none"; return;
+  }
+  const upper = py <= yv.b1;
+  const v = upper
+    ? yv.ax0 + (px - yv.xL) / yv.PW * (yv.ax1 - yv.ax0)
+    : yv.zx0 + (px - yv.xL) / yv.PW * (yv.zx1 - yv.zx0);
+  const keys = upper ? yv.AK : yv.ZK, map = upper ? yv.amap : yv.zmap;
+  let best = null, bd = Infinity;
+  for (const k of keys) { const d = Math.abs(k - v); if (d < bd) { bd = d; best = k; } }
+  const e = map.get(best);
+  const fmt = x => x >= 0.01 ? x.toFixed(3) : x.toPrecision(2);
+  const txt = (upper ? "A = " : "Z = ") + best +
+    "\nY_pre = " + fmt(e[0]) + " %" +
+    "\nY_post = " + fmt(e[1]) + " %";
+  tip.textContent = txt;
+  tip.style.display = "block";
+  tip.style.left = Math.min(cssX + 14, r.width - 160) + "px";
+  tip.style.top = Math.min(cssY + 12, r.height - 90) + "px";
+}
+
+// subtitle follows the display mode: surface info for the 2D maps,
+// a path-mode or yields-mode description for the 1D plots
+function applySubtitle() {
+  document.getElementById("subtitle").textContent = yldMode
+    ? ZSYM[NUCZ] + "-" + NUCA + " · fission-fragment yields Y(A) and Y(Z), before and after prompt-neutron emission"
+    : (surfMode && S) ? S.subtitle
+    : ZSYM[NUCZ] + "-" + NUCA + " · one-dimensional fission paths: E(β₂₀) and effective inertia M(β₂₀)";
+}
+
+function draw() {
+  if (yldMode) { drawYields(); return; }
+  if (!surfMode) { drawPaths(); return; }
+  if (!gridE || !contCache) return;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#0d1526"; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.beginPath(); ctx.rect(M.l, bandTop, PW, YH); ctx.clip();
+  if (!heatCache) heatCache = renderHeat();
+  ctx.drawImage(heatCache, M.l, bandTop);
+  // contours with one explicit MeV label per level when zoomed
+  const labeling = (view.x1 - view.x0) < 2.5;
+  for (const c of contCache) {
+    if (c.segs.length === 0) continue;
+    ctx.strokeStyle = "#000"; ctx.lineWidth = 0.6;
+    ctx.setLineDash(c.dashed ? [3,3] : []);
+    ctx.beginPath();
+    for (const [a, b] of c.segs) { ctx.moveTo(X(a[0]), Y(a[1])); ctx.lineTo(X(b[0]), Y(b[1])); }
+    ctx.stroke();
+    if (labeling && !c.dashed) {
+      ctx.setLineDash([]);
+      ctx.font = "10px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      const cxp = M.l + PW/2, cyp = bandTop + YH/2;
+      let best = null, bestD = Infinity;
+      for (const [a, b] of c.segs) {
+        const mx = (X(a[0]) + X(b[0])) / 2, my = (Y(a[1]) + Y(b[1])) / 2;
+        if (mx < M.l+12 || mx > M.l+PW-12 || my < bandTop+9 || my > bandTop+YH-9) continue;
+        const d = (mx-cxp)*(mx-cxp) + (my-cyp)*(my-cyp);
+        if (d < bestD) { bestD = d; best = [mx, my]; }
+      }
+      if (best) {
+        const txt = (c.v > 0 ? "+" : "") + c.v.toFixed(1);
+        ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.85)";
+        ctx.strokeText(txt, best[0], best[1] + 3);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(txt, best[0], best[1] + 3);
+      }
+    }
+  }
+  ctx.setLineDash([]);
+  // scission line (only drawn where a scission region exists)
+  if (scissionSegs.length) {
+    ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const [a, b] of scissionSegs) { ctx.moveTo(X(a[0]), Y(a[1])); ctx.lineTo(X(b[0]), Y(b[1])); }
+    ctx.stroke();
+  }
+  // ground-state marker
+  const gx = X(S.marker.x), gy = Y(S.marker.y);
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(gx, gy, 6, 0, Math.PI*2); ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.3)"; ctx.fill();
+  ctx.font = "11px system-ui"; ctx.fillStyle = "#fff";
+  ctx.fillText("E₀ (grid min)", gx + 10, gy - 6);
+  // fission path: black dots with a thin white ring (the ring keeps them
+  // visible on the dark valley floor)
+  if (PATH && showPath) {
+    for (const q of PATH) {
+      ctx.beginPath(); ctx.arc(X(q[0]), Y(q[1] * (S.yfac || 1)), 2.4, 0, Math.PI*2);
+      ctx.fillStyle = "#000"; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.stroke();
+    }
+  }
+  if (showPts) {
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    for (const p of pts) ctx.fillRect(X(p.x)-1, Y(p.y)-1, 2, 2);
+  }
+  ctx.restore();
+  // axes
+  ctx.strokeStyle = "#475569"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(M.l, bandTop+YH); ctx.lineTo(M.l+PW, bandTop+YH); ctx.moveTo(M.l, bandTop); ctx.lineTo(M.l, bandTop+YH); ctx.stroke();
+  ctx.fillStyle = "#94a3b8"; ctx.font = "11px system-ui"; ctx.textAlign = "center";
+  for (const t of niceTicks(view.x0, view.x1, 8)) ctx.fillText(t, X(t), bandTop+YH+16);
+  ctx.textAlign = "right";
+  for (const t of niceTicks(view.y0, view.y1, 6)) ctx.fillText(t, M.l-8, Y(t)+4);
+  ctx.fillStyle = "#e2e8f0"; ctx.font = "13px system-ui"; ctx.textAlign = "center";
+  ctx.fillText("β₂₀", M.l+PW/2, H-10);
+  ctx.save(); ctx.translate(16, bandTop+YH/2); ctx.rotate(-Math.PI/2); ctx.fillText(S.ylab, 0, 0); ctx.restore();
+}
+
+cv.addEventListener("mousemove", ev => {
+  if (yldMode) { tipYields(ev); return; }
+  if (!surfMode) { tipPaths(ev); return; }
+  if (!gridE) return;
+  const r = cv.getBoundingClientRect();
+  const px = (ev.clientX - r.left) * (W / r.width), py = (ev.clientY - r.top) * (H / r.height);
+  if (px < M.l || px > M.l+PW || py < bandTop || py > bandTop+YH) { tip.style.display = "none"; return; }
+  const b20 = view.x0 + (px-M.l)/PW * (view.x1-view.x0);
+  const b2x = view.y0 + (1 - (py-bandTop)/YH) * (view.y1-view.y0);
+  const s = sample(b20, b2x);
+  const yl = S.ylab;
+  // triaxial map: the y axis is √2 β₂₂; the .ccc table and the .lap path
+  // rows store raw β₂₂, so show it too for direct cross-checking
+  const yraw = (S.yfac && S.yfac !== 1) ? ` (β₂₂ = ${(b2x / S.yfac).toFixed(3)})` : "";
+  const txt = s
+    ? `β₂₀ = ${b20.toFixed(3)}\n${yl} = ${b2x.toFixed(3)}${yraw}\nV − E₀ = ${s.Erel.toFixed(2)} MeV\nE = ${(s.Erel + S.E0).toFixed(2)} MeV\nneck ≈ ${s.nk.toFixed(2)}`
+    : `β₂₀ = ${b20.toFixed(3)}\n${yl} = ${b2x.toFixed(3)}${yraw}\nbeyond scission (neck<5)`;
+  tip.textContent = txt;
+  tip.style.display = "block";
+  tip.style.left = Math.min(ev.clientX - r.left + 14, r.width - 130) + "px";
+  tip.style.top = (ev.clientY - r.top + 12) + "px";
+});
+cv.addEventListener("mouseleave", () => tip.style.display = "none");
+
+// ---- buttons ----
+const surfsEl = document.getElementById("surfs");
+// map view: the two ticks are mutually exclusive, one must stay on
+function applyView(i) {
+  view = { ...Object.values(S.views)[i] };
+  heatCache = null;
+  document.getElementById("vfull").checked = (i === 0);
+  document.getElementById("vinner").checked = (i === 1);
+  if (gridE) draw();
+}
+document.getElementById("vfull").onchange = e => { if (e.target.checked) applyView(0); else e.target.checked = true; };
+document.getElementById("vinner").onchange = e => { if (e.target.checked) applyView(1); else e.target.checked = true; };
+function buildSurfaceButtons() {
+  surfsEl.innerHTML = "";
+  Object.entries(SURFACES).forEach(([key, sf], i) => {
+    const b = document.createElement("button");
+    b.textContent = sf.name;
+    if (i === 0) b.classList.add("active");
+    b.onclick = () => {
+      [...surfsEl.children].forEach(c => c.classList.remove("active"));
+      b.classList.add("active");
+      // clicking a surface button returns to the 2D maps
+      if (!surfMode || yldMode) { surfMode = true; yldMode = false; applySubtitle(); syncPathBtns(); }
+      switchSurface(key);
+    };
+    surfsEl.appendChild(b);
+  });
+}
+
+// ---- nucleus selection ----
+function setNucleus(Zc, A, key) {
+  const loadEl = document.getElementById("loading");
+  loadEl.style.display = "flex";
+  loadNucleus(Zc, A, () => {
+    NUCZ = Zc; NUCA = A;
+    SURFACES = buildSurfaces(Zc, A);
+    document.getElementById("zval").textContent = Zc + " (" + ZSYM[Zc] + ")";
+    document.getElementById("nval").textContent = String(A - Zc);
+    document.getElementById("aval").textContent = String(A);
+    document.getElementById("nucsel").value = String(A);
+    document.getElementById("zelsel").value = String(Zc);
+    const ndy = NUCDATA[Zc + "-" + A] || {};
+    YLDROWS = (ndy.yld && ndy.yld.trim()) ? ndy.yld.trim().split("\n").map(l => l.split(",").map(Number)) : null;
+    document.getElementById("nuval").textContent = (NUBAR[Zc + "-" + A] != null) ? NUBAR[Zc + "-" + A].toFixed(2) : "—";
+    buildSurfaceButtons();
+    if (SURFACES.ccc || SURFACES.cuc) {
+      switchSurface(key || (SURFACES.ccc ? "ccc" : "cuc"));
+    } else {
+      // paths-only nucleus (no PES tables): go straight to the 1D plots
+      parsePaths();
+      PATH = null;
+      surfMode = false;
+      const nd = NUCDATA[NUCZ + "-" + NUCA] || {};
+      document.getElementById("sfval").textContent = (nd.lap || nd.mep) ? sfHalfLife((nd.lap || nd.mep).a) : "—";
+      document.getElementById("e0val").textContent = "—";
+      document.getElementById("e0pos").textContent = "no PES table for this nucleus";
+      applySubtitle(); syncPathBtns();
+      draw();
+      loadEl.style.display = "none";
+    }
+  });
+}
+
+document.getElementById("pts").onchange = e => { showPts = e.target.checked; if (gridE) draw(); };
+document.getElementById("mep").onchange = e => { showPath = e.target.checked; if (gridE) draw(); };
+
+// Paths mode: clicking MEP or LAP switches from the 2D maps (or the
+// yields plot) to the 1D path plots showing that path; the other can be
+// added with a second click and both toggle freely. Clicking a surface
+// button switches back to the 2D maps.
+document.getElementById("pmep").onclick = () => {
+  if (surfMode || yldMode) { surfMode = false; yldMode = false; showMEP = true; showLAP = false; applySubtitle(); }
+  else showMEP = !showMEP;
+  syncPathBtns(); draw();
+};
+document.getElementById("plap").onclick = () => {
+  if (surfMode || yldMode) { surfMode = false; yldMode = false; showLAP = true; showMEP = false; applySubtitle(); }
+  else showLAP = !showLAP;
+  syncPathBtns(); draw();
+};
+// Yields mode: the button toggles the Y(A)/Y(Z) panels; toggling it off
+// returns to the 2D maps. For nuclei without yield data (beyond Ds) the
+// plot shows an error message instead.
+document.getElementById("pyld").onclick = () => {
+  yldMode = !yldMode;
+  if (!yldMode) surfMode = true;
+  applySubtitle(); syncPathBtns(); draw();
+};
+// Y scale of the yields panels: the two ticks are mutually exclusive,
+// one must stay on (radio-style, like the surface view ticks)
+function applyYScale(log) {
+  yldLog = log;
+  document.getElementById("ylin").checked = !log;
+  document.getElementById("ylog").checked = log;
+  if (yldMode) draw();
+}
+document.getElementById("ylin").onchange = e => { if (e.target.checked) applyYScale(false); else e.target.checked = true; };
+document.getElementById("ylog").onchange = e => { if (e.target.checked) applyYScale(true); else e.target.checked = true; };
+function syncPathBtns() {
+  document.getElementById("pmep").classList.toggle("active", !surfMode && !yldMode && showMEP && !!PATHM);
+  document.getElementById("plap").classList.toggle("active", !surfMode && !yldMode && showLAP && !!PATHL);
+  document.getElementById("pyld").classList.toggle("active", yldMode);
+}
+
+// Info buttons: show/hide the technical-details and references panels
+function togglePanel(id, btn) {
+  const p = document.getElementById(id);
+  const on = p.style.display === "none";
+  p.style.display = on ? "block" : "none";
+  btn.classList.toggle("active", on);
+}
+document.getElementById("techbtn").onclick = e => togglePanel("techpanel", e.target);
+document.getElementById("refbtn").onclick = e => togglePanel("refpanel", e.target);
+
+function switchSurface(key) {
+  const loadEl = document.getElementById("loading");
+  loadEl.style.display = "flex";
+  setSurface(key);
+  requestAnimationFrame(() => setTimeout(() => {
+    computeGrid();
+    let gmin = Infinity;
+    for (let k = 0; k < gridE.length; k++) if (gridM[k] && gridE[k] < gmin) gmin = gridE[k];
+    cmin = Math.floor(gmin / 5) * 5;
+    buildContours();
+    draw();
+    loadEl.style.display = "none";
+  }, 30));
+}
+
+// initial load: populate the element and isotope selectors, start on No-272
+{
+  const zsel = document.getElementById("zelsel");
+  const sel = document.getElementById("nucsel");
+  const isotopesOf = Zc => Object.keys(CATALOG)
+    .filter(k => Number(k.split("-")[0]) === Zc)
+    .map(k => Number(k.split("-")[1])).sort((a,b)=>a-b);
+  const zs = [...new Set(Object.keys(CATALOG).map(k => Number(k.split("-")[0])))].sort((a,b)=>a-b);
+  zs.forEach(Zc => {
+    const o = document.createElement("option");
+    o.value = Zc; o.textContent = Zc + " (" + ZSYM[Zc] + ")";
+    zsel.appendChild(o);
+  });
+  const fillIsotopes = Zc => {
+    sel.innerHTML = "";
+    isotopesOf(Zc).forEach(A => {
+      const o = document.createElement("option");
+      o.value = A; o.textContent = "A = " + A + "  (N = " + (A - Zc) + ")";
+      sel.appendChild(o);
+    });
+  };
+  zsel.onchange = () => {
+    const Zc = Number(zsel.value);
+    fillIsotopes(Zc);
+    setNucleus(Zc, isotopesOf(Zc)[0]);
+  };
+  sel.onchange = () => setNucleus(Number(zsel.value), Number(sel.value));
+  fillIsotopes(102);
+}
+setNucleus(102, 272);
+</script>
+</body>
+</html>
