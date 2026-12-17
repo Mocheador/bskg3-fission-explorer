@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="Interactive potential-energy surfaces and fission paths of 2516 nuclei (Z = 90-118, Th to Og), from constrained HFB calculations with the BSkG3 energy density functional. Includes least-action and minimum-energy fission paths, SF half-lives and fission-fragment yields. By Adrián Sánchez, ULB Brussels." />
-<meta name="author" content="Adrián Sánchez" />
+<meta name="description" content="Interactive potential-energy surfaces and fission paths of 2516 nuclei (Z = 90-118, Th to Og), from constrained HFB calculations with the BSkG3 energy density functional. Includes least-action and minimum-energy fission paths, SF half-lives and fission-fragment yields. By Adrián Sánchez Fernández, ULB Brussels." />
+<meta name="author" content="Adrián Sánchez Fernández" />
 <title>BSkG3 fission explorer</title>
 
 <style>
@@ -17,6 +17,8 @@
   .sub { font-size: 12.5px; color: #94a3b8; }
   .nucbanner { margin: 2px 0 6px; font-size: 14px; color: #cbd5e1; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .nucbanner select { background: #111a2e; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 3px 8px; font-size: 13.5px; }
+  .nucbanner input { background: #111a2e; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 3px 8px; font-size: 13.5px; width: 110px; }
+  .nucbanner input.bad { border-color: #f87171; }
   .wrap { display: flex; gap: 14px; padding: 10px 24px 24px; align-items: flex-start; flex-wrap: wrap; }
   .controls { display: flex; flex-direction: column; gap: 12px; width: 235px; min-width: 215px; }
   .card { background: #111a2e; border: 1px solid #1e293b; border-radius: 10px; padding: 12px; font-size: 12.5px; }
@@ -41,7 +43,7 @@
 <body>
 <header>
   <h1><span class="sym">BSkG3</span> fission explorer</h1>
-  <div class="nucbanner">Element <select id="zelsel"></select> · Isotope <select id="nucsel"></select></div>
+  <div class="nucbanner">Element <select id="zelsel"></select> · Isotope <select id="nucsel"></select> · Goto nucleus <input id="nucin" type="text" placeholder="Pu240 / 240Pu" spellcheck="false" autocomplete="off"></div>
   <div class="sub" id="subtitle">Axial potential-energy surface in (β₂₀, β₃₀) · HFB + BSkG3 EDF · thin-plate-spline RBF · region beyond scission (neck &lt; 5) blanked</div>
 </header>
 <div class="wrap">
@@ -88,10 +90,10 @@
     </div>
     <div class="card panel" id="techpanel" style="display:none">
       <h3>Technical details</h3>
-      <p>Data: constrained HFB solutions with the BSkG3 EDF. Energy interpolated as in the analysis pipeline: TPS RBF for the axial map, sextant-completed plane + linear-kernel RBF (smoothing 10⁻⁴) for the triaxial map; colors span the valley floor to +30 MeV above E₀; black contours with explicit MeV labels when zoomed; scission line at neck = 5, region beyond blanked. Hover for values.</p>
+      <p>Data: constrained HFB solutions with the BSkG3 EDF. Energy interpolated as in the analysis pipeline: thin-plate spline for the axial map, sextant-completed plane + smoothed linear RBF for the triaxial map; colors span the valley floor to +30 MeV above E₀; black contours with explicit MeV labels when zoomed; scission line at neck = 5, region beyond blanked. Hover for values.</p>
       <p>Black dots: the fission path of the current surface (toggles in the Surface card): AMEP minimum-energy path on the axial (β₂₀, β₃₀) map, TALYS least-action path (LAP) on the triaxial (β₂₀, β₂₂) map.</p>
-      <p>Paths mode (click MEP or LAP): one-dimensional fission paths versus β₂₀, in two panels sharing the x axis. Upper: E − E_g (MeV); lower: the effective inertia M (ATD, in MeV⁻¹·ħ²). The two paths toggle independently and can be shown together; the legend gives each path's action S and SF half-life; hover for interpolated values. Clicking a surface button returns to the 2D maps.</p>
-      <p>Yields mode (click the yields button): fission-fragment distributions of the current nucleus at 8 MeV excitation energy, in two panels: the mass distribution Y(A) (sum of the fragment yields over Z, upper) and the charge distribution Y(Z) (sum over A, lower), both before (Y_pre) and after (Y_post) prompt-neutron emission. Yields are in % per fission (they sum to 200%, two fragments per fission); ν̄ is the average prompt neutron multiplicity, also shown in the summary. The ticks in the yields card switch both panels between a linear and a logarithmic Y scale (log spans the full dynamic range of the data, with decade gridlines). Yields are available from Th to Ds; for other nuclei an error message is shown. Clicking the button again, a path button or a surface button leaves yields mode.</p>
+      <p>Paths mode (click MEP or LAP): one-dimensional fission paths versus β₂₀, in two panels sharing the x axis. Upper: E − E_g (MeV); lower: the effective inertia M (ATD, in MeV⁻¹·ħ²). The two paths toggle independently and can be shown together; the legend gives each path's action S and SF half-life; hover for interpolated values.</p>
+      <p>Yields mode (click the yields button): fission-fragment distributions of the current nucleus at 8 MeV excitation energy, in two panels: the mass distribution Y(A) (sum of the fragment yields over Z, upper) and the charge distribution Y(Z) (sum over A, lower), both before (Y_pre) and after (Y_post) prompt-neutron emission. Yields are in % per fission (they sum to 200%, two fragments per fission); ν̄ is the average prompt neutron multiplicity, also shown in the summary. Yields are available from Th to Ds.</p>
       <p>The SF t½ in the summary uses the action S = Σ√(2·MI·E) along the path of the current surface and t½ = 2.86×10⁻²¹·(1+e^(2S)) s.</p>
     </div>
     <div class="card panel" id="refpanel" style="display:none">
@@ -107,7 +109,7 @@
     <div id="loading">building surface…</div>
   </div>
 </div>
-<footer>BSkG3 fission explorer · Adrián Sánchez, ULB Brussels · Data: constrained HFB solutions with the BSkG3 EDF. Hover for values; technical details and references under Info.</footer>
+<footer>BSkG3 fission explorer · Adrián Sánchez Fernández, ULB Brussels</footer>
 <script>
 // ---- loader: data files are loaded per nucleus, on demand ----
 // Each nucleus has small files next to this page:
@@ -221,18 +223,21 @@ function buildSurfaces(Zc, A) {
                    "Ground state + inner barrier": { x0: -0.05, x1: 1.5, y0: -0.03, y1: Math.min(0.7, y + 0.02) } };
     } else {
       // the sextant-completed plane extends to negative b20 through the
-      // +/-120-degree images, bounded by the completion cutoff Bcut = 1.1*sqrt2*max(b22);
-      // only the beta22 > 0 half is displayed
-      const Bcut = 1.1 * y;
-      sf.dom = { x0: Math.min(minx, -Bcut) - 0.04, x1: maxx + 0.10, y0: 0, y1: y + 0.02 };
-      sf.views = { "Full map": { x0: Math.min(minx, -Bcut) - 0.02, x1: maxx + 0.08, y0: 0, y1: y },
-                   "Ground state + inner barrier": { x0: mkx - 0.2, x1: mkx + 0.8, y0: Math.max(0, mky * yfac - 0.135), y1: mky * yfac + 0.105 } };
+      // +/-120-degree images, bounded by the pipeline completion cutoff
+      // Bmax = 0.4 on B = sqrt(b20^2 + 2 b22^2);
+      // only the beta22 > 0 half is displayed, and the shown b20 range
+      // starts at 0 (the negative-b20 image region is kept in the fit
+      // but clipped from the display)
+      const Bcut = 0.4;
+      sf.dom = { x0: 0, x1: maxx + 0.10, y0: 0, y1: y + 0.02 };
+      sf.views = { "Full map": { x0: 0, x1: maxx + 0.08, y0: 0, y1: y },
+                   "Ground state + inner barrier": { x0: Math.max(0, mkx - 0.2), x1: mkx + 0.8, y0: Math.max(0, mky * yfac - 0.135), y1: mky * yfac + 0.105 } };
     }
     return sf;
   };
   if (d.ccc && d.ccc.trim())
     out.ccc = mk("ccc", d.ccc, "(β₂₀, β₂₂) triaxial", "√2 β₂₂", Math.SQRT2,
-      "· triaxial potential-energy surface in (β₂₀, β₂₂) · HFB + BSkG3 EDF · sextant-completed plane, linear-kernel RBF (smoothing 10⁻⁴)", "β₂₂");
+      "· triaxial potential-energy surface in (β₂₀, β₂₂) · HFB + BSkG3 EDF · sextant-completed plane, smoothed linear RBF", "β₂₂");
   if (d.cuc && d.cuc.trim())
     out.cuc = mk("cuc", d.cuc, "(β₂₀, β₃₀) axial", "β₃₀", 1,
       "· axial potential-energy surface in (β₂₀, β₃₀) · HFB + BSkG3 EDF · thin-plate-spline RBF · region beyond scission (neck < 5) blanked", "β₃₀");
@@ -255,6 +260,7 @@ const cmax = 30;
 let gridE = null, gridN = null, gridM = null;
 let contCache = null, scissionSegs = null, heatCache = null;
 let sx = 1, sy = 1, ox = 0, oy = 0; // identity: TPS fit in raw coordinates (no rescaling)
+let curSurfKey = null; // surface type (ccc/cuc) the user is watching, kept across nucleus switches
 let YH = 1, bandTop = 0; // vertical plot band: the triaxial map is drawn at 60% height
 
 function setSurface(key) {
@@ -264,7 +270,8 @@ function setSurface(key) {
     // CCC: y is plotted as sqrt(2)*beta22 (isotropic sextant coordinates)
     return { x: b20, y: b2x * (S.yfac || 1), Erel: E - S.E0, nk };
   });
-  // no rescaling: the TPS system is built and evaluated in raw coordinates
+  // identity for the axial hull mask; each engine carries its own coordinate
+  // scaling (see buildTPS / buildCCC)
   ox = 0; oy = 0; sx = 1; sy = 1;
   // the triaxial (b20,b22) map covers a much smaller y range: draw it in a
   // band at 60% of the plot height (vertically centered) so it is not stretched
@@ -292,10 +299,21 @@ function setSurface(key) {
 }
 
 // ---- interpolation engines, mirroring the python analysis pipeline ----
-// CUC (b20,b30): thin-plate-spline RBF in raw coordinates (no rescale);
-//   the median-nearest-neighbour hull mask keeps the fit inside the
-//   sampled region.
-// CCC (b20,b22): sextant completion + linear-kernel RBF, as below.
+// CUC (b20,b30): thin-plate spline in raw coordinates (no rescale); the
+//   median-nearest-neighbour hull mask keeps the fit inside the sampled
+//   region.
+// CCC (b20,b22): exact replica of how the pipeline builds the b20b22
+//   figures (run.py -> surfaces.InterPlaneFile with intopt={'itype':
+//   'RBF','smoothing':1e-2} and compopt={'complete':'bg','Bmax':0.4}):
+//   sextant completion with cutoff Bmax = 0.4 on B = sqrt(b20^2+2 b22^2),
+//   then a linear-kernel RBF, phi(r) = -r, fitted on the RAW (b20,b22)
+//   completed plane (no rescaling) with a constant polynomial tail.
+//   The smoothing lam = 1e-2 on the kernel diagonal is the essential
+//   ingredient: it is a regularized fit that does NOT pass exactly
+//   through the dense HFB points near the ground state. Exact
+//   interpolants (the earlier linear RBF, a thin-plate spline, any
+//   kernel) follow those points one by one and draw wriggly contours
+//   there; the published figures are smooth because of this smoothing.
 
 // --- engine 1: thin-plate spline (CUC) ---
 function buildTPS() {
@@ -341,12 +359,12 @@ function buildTPS() {
   };
   const rhsE = new Float64Array(m), rhsN = new Float64Array(m);
   for (let i = 0; i < n; i++) { rhsE[i] = pts[i].Erel; rhsN[i] = pts[i].nk; }
-  return { kind: "tps", wE: solve(rhsE), wN: solve(rhsN), n, u, v };
+  return { kind: "tps", wE: solve(rhsE), wN: solve(rhsN), n, u, v, xsc: 1, ysc: 1 };
 }
 
 function tpsEval(w, x, y) {
-  const { n, u, v } = ENG;
-  const uu = (x - ox) / sx, vv = (y - oy) / sy;
+  const { n, u, v, xsc, ysc } = ENG;
+  const uu = x / (xsc || 1), vv = y / (ysc || 1);
   let s = 0;
   for (let i = 0; i < n; i++) {
     const dx = u[i]-uu, dy = v[i]-vv, r2 = dx*dx+dy*dy;
@@ -356,19 +374,20 @@ function tpsEval(w, x, y) {
 }
 
 
-// --- engine 2: sextant completion + linear-kernel RBF (CCC) ---
-// Exactly as pyneb_interface.py calls it for b20b22:
-//   compopt={'complete':'bg'}  -> CompletePlane_sextants (Bmax<0 auto cutoff)
-//   intopt={'itype':'RBF','smoothing':1e-4}
-//     -> scipy RBFInterpolator(kernel='linear', smoothing=1e-4, default
-//        degree=0), in RAW (beta20, beta22) coordinates, no rescaling.
-// scipy's 'linear' kernel is phi(r) = -r; the degree-0 tail is a constant.
-// Points are ingested as (beta20, sqrt(2)*beta22) for plotting (isotropic
-// sextant coordinates); the RBF system uses raw beta22 = y/sqrt(2).
+// --- engine 2: sextant completion + smoothed linear RBF (CCC) ---
+// The plane is completed with the six-fold sextant symmetry exactly as
+// the python pipeline (surfaces.CompletePlane_sextants, compopt Bmax =
+// 0.4, gamma_sextants incl. the 0/60-degree special cases). The system
+// is fitted on the RAW (b20,b22) completed plane -- the sqrt(2) factor
+// of the plotted y axis is carried in the engine's ysc so that queries
+// in plotted coordinates are rescaled back to raw at evaluation --
+// with kernel phi(r) = -r, smoothing 1e-2 on the diagonal and a
+// constant tail, mirroring scipy RBFInterpolator(kernel='linear',
+// smoothing=1e-2, degree=0) on the un-rescaled completed plane.
 function completeSextants() {
-  let ymax = -Infinity;
-  for (const p of pts) if (p.y > ymax) ymax = p.y;
-  const Bcut = 1.1 * ymax; // = 1.1*sqrt(2)*max(beta22)
+  // pipeline cutoff (compopt Bmax = 0.4) on B = sqrt(b20^2 + 2 b22^2);
+  // images beyond it are added only in the 6th-sextant mirror (k = 4)
+  const Bcut = 0.4;
   const X = [], Y = [], VE = [], VN = [];
   for (const p of pts) {
     X.push(p.x); Y.push(p.y); VE.push(p.Erel); VN.push(p.nk);
@@ -379,7 +398,7 @@ function completeSextants() {
     if (Math.abs(G) < 0.001 || Math.abs(G - Math.PI/3) < 0.01) {
       Gs = [G + 2*Math.PI/3, G - 2*Math.PI/3];
     } else {
-      Gs = [2*Math.PI/3 - G, 2*Math.PI/3 + G, -2*Math.PI/3 - G, -2*Math.PI/3 - G, -G];
+      Gs = [2*Math.PI/3 - G, 2*Math.PI/3 + G, -2*Math.PI/3 - G, -2*Math.PI/3 + G, -G];
     }
     for (let k = 0; k < Gs.length; k++) {
       if (B > Bcut && k !== 4) continue;
@@ -392,19 +411,25 @@ function completeSextants() {
 
 function buildCCC() {
   const C = completeSextants();
-  const n = C.X.length, m = n + 1, lam = 1e-4;
-  // raw (beta20, beta22) coordinates for the RBF (no rescaling)
-  const RX = C.X, RY = C.Y.map(v => v / Math.SQRT2);
-  // system [[K + lam*I, 1], [1^T, 0]] [w, c] = [y, 0], K_ij = phi(|p_i-p_j|), phi(r) = -r
+  const n = C.X.length, m = n + 1;
+  // raw (b20, b22) coordinates of the completed plane; the sqrt(2)
+  // factor of the plotted y axis is carried in ysc, so queries given
+  // in plotted coordinates are rescaled back to raw at evaluation
+  const u = C.X, v = C.Y.map(t => t / Math.SQRT2);
+  const lam = 1e-2; // pipeline smoothing
+  // system [[K + lam I, 1], [1^T, 0]] [w, c] = [z, 0],
+  // K_ij = phi(r) = -r, P = 1 (constant polynomial tail)
   const luFactor = () => {
     const A = new Float64Array(m * m);
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
-        const dx = RX[i]-RX[j], dy = RY[i]-RY[j];
-        A[i*m+j] = -Math.sqrt(dx*dx + dy*dy) + (i === j ? lam : 0);
+        if (i === j) continue;
+        const dx = u[i]-u[j], dy = v[i]-v[j];
+        A[i*m+j] = -Math.sqrt(dx*dx + dy*dy);
       }
       A[i*m+n] = 1; A[n*m+i] = 1;
     }
+    for (let i = 0; i < n; i++) A[i*m+i] = lam;
     const piv = new Int32Array(m);
     for (let k = 0; k < m; k++) {
       let p = k, mx = Math.abs(A[k*m+k]);
@@ -436,32 +461,31 @@ function buildCCC() {
     for (let i = m-1; i >= 0; i--) {
       let s = b[i];
       for (let j = i+1; j < m; j++) s -= A[i*m+j] * b[j];
-      b[i] = s / A[i*m+i];
+      b[i] = Math.abs(A[i*m+i]) < 1e-300 ? 0 : s / A[i*m+i];
     }
     return b;
   };
   const rhsE = new Float64Array(m), rhsN = new Float64Array(m);
   for (let i = 0; i < n; i++) { rhsE[i] = C.VE[i]; rhsN[i] = C.VN[i]; }
-  const sE = luSolve(rhsE), sN = luSolve(rhsN);
-  return { kind: "rbf", RX, RY, n,
-           wE: sE.slice(0, n), cE: sE[n], wN: sN.slice(0, n), cN: sN[n] };
+  return { kind: "rbf", wE: luSolve(rhsE), wN: luSolve(rhsN), n, u, v, xsc: 1, ysc: Math.SQRT2 };
 }
 
-function rbfEval(w, c, x, y) {
-  // query point in raw (beta20, beta22) coordinates
-  const qx = x, qy = y / Math.SQRT2;
-  let s = c;
-  for (let i = 0; i < ENG.n; i++) {
-    const dx = ENG.RX[i]-qx, dy = ENG.RY[i]-qy;
-    s -= w[i] * Math.sqrt(dx*dx + dy*dy);
+// linear-kernel RBF evaluation (CCC): phi(r) = -r, constant tail w[n]
+function rbfEval(w, x, y) {
+  const { n, u, v, xsc, ysc } = ENG;
+  const uu = x / (xsc || 1), vv = y / (ysc || 1);
+  let s = w[n];
+  for (let i = 0; i < n; i++) {
+    const dx = u[i]-uu, dy = v[i]-vv;
+    s += w[i] * -Math.sqrt(dx*dx + dy*dy);
   }
   return s;
 }
 
 let ENG = null;
 function buildEngine() { ENG = (S.key === "ccc") ? buildCCC() : buildTPS(); }
-function evalE(x, y) { return ENG.kind === "tps" ? tpsEval(ENG.wE, x, y) : rbfEval(ENG.wE, ENG.cE, x, y); }
-function evalN(x, y) { return ENG.kind === "tps" ? tpsEval(ENG.wN, x, y) : rbfEval(ENG.wN, ENG.cN, x, y); }
+function evalE(x, y) { return ENG.kind === "rbf" ? rbfEval(ENG.wE, x, y) : tpsEval(ENG.wE, x, y); }
+function evalN(x, y) { return ENG.kind === "rbf" ? rbfEval(ENG.wN, x, y) : tpsEval(ENG.wN, x, y); }
 
 // ---- grid over the surface domain ----
 const NX = 232, NY = 184;
@@ -472,7 +496,7 @@ function computeGrid() {
   const xs = [], ys = [];
   for (let i = 0; i < NX; i++) xs.push(D.x0 + (i+0.5)/NX * (D.x1-D.x0));
   for (let j = 0; j < NY; j++) ys.push(D.y0 + (j+0.5)/NY * (D.y1-D.y0));
-  if (ENG.kind === "tps") {
+  if (S.key === "cuc") {
     // hull mask threshold from median nearest-neighbour distance (raw coordinates)
     const nnd = pts.map((p, i) => {
       let dmin = Infinity;
@@ -639,7 +663,11 @@ function drawPaths() {
   const xm = (x1 - x0) * 0.04 || 0.05;
   x0 -= xm; x1 += xm;
   if (emin > 0) emin = 0;
-  const e1 = Math.max(emax * 1.07, emax + 1), m1 = Math.max(mmax * 1.09, mmax + 1);
+  // the inertia panel tops out just above the largest inertia of the shown
+  // paths: M is O(0.01) MeV⁻¹·ħ², so an absolute +1 of headroom would
+  // flatten the curves into a line
+  const e1 = Math.max(emax * 1.07, emax + 1);
+  const m1 = mmax > 0 ? mmax * 1.09 : 1;
   const xL = M.l, xR = M.l + PW;
   const t1 = M.t, b1 = M.t + Math.round(PH * 0.53);
   const t2 = b1 + 42, b2 = M.t + PH;
@@ -1030,7 +1058,7 @@ function buildSurfaceButtons() {
   Object.entries(SURFACES).forEach(([key, sf], i) => {
     const b = document.createElement("button");
     b.textContent = sf.name;
-    if (i === 0) b.classList.add("active");
+    if (key === curSurfKey) b.classList.add("active");
     b.onclick = () => {
       [...surfsEl.children].forEach(c => c.classList.remove("active"));
       b.classList.add("active");
@@ -1059,7 +1087,9 @@ function setNucleus(Zc, A, key) {
     document.getElementById("nuval").textContent = (NUBAR[Zc + "-" + A] != null) ? NUBAR[Zc + "-" + A].toFixed(2) : "—";
     buildSurfaceButtons();
     if (SURFACES.ccc || SURFACES.cuc) {
-      switchSurface(key || (SURFACES.ccc ? "ccc" : "cuc"));
+      // keep the surface type the user was watching (fall back to the other
+      // map only when the new nucleus does not have it)
+      switchSurface(key || (SURFACES[curSurfKey] ? curSurfKey : (SURFACES.ccc ? "ccc" : "cuc")));
     } else {
       // paths-only nucleus (no PES tables): go straight to the 1D plots
       parsePaths();
@@ -1128,6 +1158,11 @@ document.getElementById("techbtn").onclick = e => togglePanel("techpanel", e.tar
 document.getElementById("refbtn").onclick = e => togglePanel("refpanel", e.target);
 
 function switchSurface(key) {
+  curSurfKey = key;
+  // keep the highlighted button in sync: programmatic switches (a nucleus
+  // change that keeps the watched surface) do not go through the onclick
+  const skeys = Object.keys(SURFACES);
+  [...surfsEl.children].forEach((c, i) => c.classList.toggle("active", skeys[i] === key));
   const loadEl = document.getElementById("loading");
   loadEl.style.display = "flex";
   setSurface(key);
@@ -1142,34 +1177,68 @@ function switchSurface(key) {
   }, 30));
 }
 
+// element/isotope helpers, shared by the selectors and the goto box
+function isotopesOf(Zc) {
+  return Object.keys(CATALOG)
+    .filter(k => Number(k.split("-")[0]) === Zc)
+    .map(k => Number(k.split("-")[1])).sort((a,b)=>a-b);
+}
+function fillIsotopes(Zc) {
+  const sel = document.getElementById("nucsel");
+  sel.innerHTML = "";
+  isotopesOf(Zc).forEach(A => {
+    const o = document.createElement("option");
+    o.value = A; o.textContent = "A = " + A + "  (N = " + (A - Zc) + ")";
+    sel.appendChild(o);
+  });
+}
+
 // initial load: populate the element and isotope selectors, start on No-272
 {
   const zsel = document.getElementById("zelsel");
-  const sel = document.getElementById("nucsel");
-  const isotopesOf = Zc => Object.keys(CATALOG)
-    .filter(k => Number(k.split("-")[0]) === Zc)
-    .map(k => Number(k.split("-")[1])).sort((a,b)=>a-b);
   const zs = [...new Set(Object.keys(CATALOG).map(k => Number(k.split("-")[0])))].sort((a,b)=>a-b);
   zs.forEach(Zc => {
     const o = document.createElement("option");
     o.value = Zc; o.textContent = Zc + " (" + ZSYM[Zc] + ")";
     zsel.appendChild(o);
   });
-  const fillIsotopes = Zc => {
-    sel.innerHTML = "";
-    isotopesOf(Zc).forEach(A => {
-      const o = document.createElement("option");
-      o.value = A; o.textContent = "A = " + A + "  (N = " + (A - Zc) + ")";
-      sel.appendChild(o);
-    });
-  };
   zsel.onchange = () => {
     const Zc = Number(zsel.value);
     fillIsotopes(Zc);
     setNucleus(Zc, isotopesOf(Zc)[0]);
   };
-  sel.onchange = () => setNucleus(Number(zsel.value), Number(sel.value));
+  document.getElementById("nucsel").onchange = e =>
+    setNucleus(Number(zsel.value), Number(e.target.value));
   fillIsotopes(102);
+}
+
+// goto box: jump straight to a nucleus typed as "Pu240" or "240Pu"
+// (case-insensitive); unknown nuclei flash the box red and are ignored
+{
+  const SYMZ = {};
+  for (const z in ZSYM) SYMZ[ZSYM[z]] = Number(z);
+  const inp = document.getElementById("nucin");
+  inp.addEventListener("keydown", ev => {
+    if (ev.key !== "Enter") return;
+    ev.preventDefault();
+    const txt = inp.value.trim().replace(/\s+/g, "");
+    let m = txt.match(/^([A-Za-z]{1,3})(\d{2,3})$/);
+    let sym = null, A = 0;
+    if (m) { sym = m[1]; A = Number(m[2]); }
+    else if ((m = txt.match(/^(\d{2,3})([A-Za-z]{1,3})$/))) { sym = m[2]; A = Number(m[1]); }
+    if (sym) sym = sym[0].toUpperCase() + sym.slice(1).toLowerCase();
+    const Zc = sym ? SYMZ[sym] : null;
+    if (Zc && CATALOG[Zc + "-" + A]) {
+      inp.classList.remove("bad");
+      document.getElementById("zelsel").value = String(Zc);
+      fillIsotopes(Zc);
+      setNucleus(Zc, A);
+      inp.value = "";
+    } else {
+      inp.classList.add("bad");
+      setTimeout(() => inp.classList.remove("bad"), 1200);
+    }
+  });
 }
 setNucleus(102, 272);
 </script>
