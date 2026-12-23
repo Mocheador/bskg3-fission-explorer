@@ -53,8 +53,7 @@
       <div class="btns" id="surfs"></div>
       <label class="toggle" style="margin-top:10px"><input type="checkbox" id="vfull" checked /> full map (to scission)</label>
       <label class="toggle" style="margin-top:6px"><input type="checkbox" id="vinner" /> ground state + inner barrier</label>
-      <label class="toggle" style="margin-top:10px"><input type="checkbox" id="pts" /> show computed HFB points</label>
-      <label class="toggle" style="margin-top:6px"><input type="checkbox" id="mep" checked /> show fission path</label>
+      <label class="toggle" style="margin-top:10px"><input type="checkbox" id="mep" checked /> show fission path</label>
     </div>
     <div class="card">
       <h3>Paths</h3>
@@ -90,17 +89,18 @@
     </div>
     <div class="card panel" id="techpanel" style="display:none">
       <h3>Technical details</h3>
-      <p>Data: constrained HFB solutions with the BSkG3 EDF. Energy interpolated as in the analysis pipeline: thin-plate spline for the axial map, sextant-completed plane + smoothed linear RBF for the triaxial map; colors span the valley floor to +30 MeV above E₀; black contours with explicit MeV labels when zoomed; scission line at neck = 5, region beyond blanked. Hover for values.</p>
+      <p>Data: constrained HFB solutions with the BSkG3 EDF [1] using the nuclear structure code MOCCa [2]. Scission line at neck = 5, region beyond blanked. Hover for values.</p>
       <p>Black dots: the fission path of the current surface (toggles in the Surface card): AMEP minimum-energy path on the axial (β₂₀, β₃₀) map, TALYS least-action path (LAP) on the triaxial (β₂₀, β₂₂) map.</p>
-      <p>Paths mode (click MEP or LAP): one-dimensional fission paths versus β₂₀, in two panels sharing the x axis. Upper: E − E_g (MeV); lower: the effective inertia M (ATD, in MeV⁻¹·ħ²). The two paths toggle independently and can be shown together; the legend gives each path's action S and SF half-life; hover for interpolated values.</p>
-      <p>Yields mode (click the yields button): fission-fragment distributions of the current nucleus at 8 MeV excitation energy, in two panels: the mass distribution Y(A) (sum of the fragment yields over Z, upper) and the charge distribution Y(Z) (sum over A, lower), both before (Y_pre) and after (Y_post) prompt-neutron emission. Yields are in % per fission (they sum to 200%, two fragments per fission); ν̄ is the average prompt neutron multiplicity, also shown in the summary. Yields are available from Th to Ds.</p>
-      <p>The SF t½ in the summary uses the action S = Σ√(2·MI·E) along the path of the current surface and t½ = 2.86×10⁻²¹·(1+e^(2S)) s.</p>
+      <p>Paths mode (click MEP or LAP): one-dimensional fission paths versus β₂₀, in two panels sharing the x axis. Upper: E − E_g (MeV); lower: the effective inertia M (ATD, in MeV⁻¹·ħ²). The two paths toggle independently and can be shown together; the legend gives each path's action S and SF half-life. The SF t½ in the summary uses the action S = Σ√(2·MI·E) along the path of the current surface and t½ = 2.86×10⁻²¹·(1+e^(2S)) s [3,4].</p>
+      <p>Yields mode (click the yields button): fission-fragment distributions of the current nucleus at 8 MeV excitation energy, in two panels: the mass distribution Y(A) and the charge distribution Y(Z), both before (Y_pre) and after (Y_post) prompt-neutron emission (see Ref [5] for the theoretical framework). Yields are in % per fission and ν̄ is the average prompt neutron multiplicity, also shown in the summary. Yields are only available from Th to Ds.</p>
     </div>
     <div class="card panel" id="refpanel" style="display:none">
       <h3>References</h3>
       <p>1. Grams, G., Ryssens, W., Scamps, G., Goriely, S., &amp; Chamel, N. (2023). Skyrme-Hartree-Fock-Bogoliubov mass models on a 3D mesh: III. From atomic nuclei to neutron stars. <i>The European Physical Journal A</i>, <i>59</i>(11), 270.</p>
-      <p>2. Sánchez-Fernández, A., Bara, S., Ryssens, W., &amp; Goriely, S. (2026). Accurate spontaneous fission half-lives from a microscopic large-scale nuclear structure model. <i>Physics Letters B</i>, 140287.</p>
-      <p>3. Sánchez-Fernández, A., Ryssens, W., &amp; Goriely, S. (2026). Large-scale fission properties with BSkG3 I: fission paths and spontaneous fission half-lives. <i>arXiv preprint arXiv:2611.34413</i>.</p>
+      <p>2. Ryssens, W., &amp; Bender, M. (2026). MOCCa (Version v1.0.0) [Computer software]. Zenodo. <a href="https://doi.org/10.5281/zenodo.20931651" target="_blank" rel="noopener">10.5281/zenodo.20931651</a></p>
+      <p>3. Sánchez-Fernández, A., Bara, S., Ryssens, W., &amp; Goriely, S. (2026). Accurate spontaneous fission half-lives from a microscopic large-scale nuclear structure model. <i>Physics Letters B</i>, 140287.</p>
+      <p>4. Sánchez-Fernández, A., Ryssens, W., &amp; Goriely, S. (2026). Large-scale fission properties with BSkG3 I: fission paths and spontaneous fission half-lives. <i>arXiv preprint arXiv:2611.34413</i>.</p>
+      <p>5. Sánchez-Fernández, A., Regnier, D., Ryssens, W., &amp; Goriely, S. (2026). Large-scale fission properties with BSkG3 II: fission fragment distributions. <i>arXiv preprint arXiv:2612.36875</i>.</p>
     </div>
   </div>
   <div class="plot">
@@ -255,7 +255,7 @@ function parsePaths() {
 
 // ---- active surface state ----
 let S = null;
-let pts = [], view = null, cmin = -6, showPts = false;
+let pts = [], view = null, cmin = -6;
 const cmax = 30;
 let gridE = null, gridN = null, gridM = null;
 let contCache = null, scissionSegs = null, heatCache = null;
@@ -1000,10 +1000,6 @@ function draw() {
       ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.stroke();
     }
   }
-  if (showPts) {
-    ctx.fillStyle = "rgba(255,255,255,0.8)";
-    for (const p of pts) ctx.fillRect(X(p.x)-1, Y(p.y)-1, 2, 2);
-  }
   ctx.restore();
   // axes
   ctx.strokeStyle = "#475569"; ctx.lineWidth = 1;
@@ -1106,7 +1102,6 @@ function setNucleus(Zc, A, key) {
   });
 }
 
-document.getElementById("pts").onchange = e => { showPts = e.target.checked; if (gridE) draw(); };
 document.getElementById("mep").onchange = e => { showPath = e.target.checked; if (gridE) draw(); };
 
 // Paths mode: clicking MEP or LAP switches from the 2D maps (or the
@@ -1193,7 +1188,7 @@ function fillIsotopes(Zc) {
   });
 }
 
-// initial load: populate the element and isotope selectors, start on No-272
+// initial load: populate the element and isotope selectors, start on Pu-240
 {
   const zsel = document.getElementById("zelsel");
   const zs = [...new Set(Object.keys(CATALOG).map(k => Number(k.split("-")[0])))].sort((a,b)=>a-b);
@@ -1209,7 +1204,7 @@ function fillIsotopes(Zc) {
   };
   document.getElementById("nucsel").onchange = e =>
     setNucleus(Number(zsel.value), Number(e.target.value));
-  fillIsotopes(102);
+  fillIsotopes(94);
 }
 
 // goto box: jump straight to a nucleus typed as "Pu240" or "240Pu"
@@ -1240,7 +1235,7 @@ function fillIsotopes(Zc) {
     }
   });
 }
-setNucleus(102, 272);
+setNucleus(94, 240);
 </script>
 </body>
 </html>
