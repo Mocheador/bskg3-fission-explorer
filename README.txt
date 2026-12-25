@@ -1,6 +1,9 @@
 BSkG3 fission explorer
-Potential-energy surfaces and fission paths from HFB + BSkG3
-Adrian Sanchez, ULB Brussels (Nuclear Physics)
+Potential-energy surfaces and fission paths from HFB + BSkG3 obtained with MOCCa.
+Fission paths obtained with PyNEB.
+Fission fragment distributions obtained with BSkG3 (b20,b30) surfaces + TDGCM with FELIX.
+See References for more (a lot more) details.
+Adrián Sánchez-Fernández, ULB Brussels (adrian.sanchez.fernandez@ulb.be)
 
 HOW TO VIEW
 ------------
@@ -35,9 +38,3 @@ data/                       per-nucleus text tables, loaded on demand
   data/pes/*.ccc, *.cuc     PES tables (beta20, beta22 / beta20, beta30)
   data/paths/*.lap, *.mep   fission paths + action values
   data/yields/*.yld         fission-fragment yields (Th-Ds only)
-
-NOTE ON THE CORE PACKAGE
-------------------------
-A "core" variant of this package ships without data/yields to stay
-small; on it the yields button shows "fission yields file not available".
-Everything else is identical.
